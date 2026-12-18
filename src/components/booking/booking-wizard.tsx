@@ -378,14 +378,14 @@ export function BookingWizard({
 
       {/* STEP 1: Select Services */}
       {step === 1 && (
-        <div className="grid gap-8 lg:grid-cols-12">
-          <div className="space-y-5 lg:col-span-8">
-            <h1 className="font-display text-4xl font-medium text-brand">
+        <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
+          <div className="space-y-4 lg:col-span-8">
+            <h1 className="font-display text-2xl font-medium text-brand sm:text-4xl">
               Select your services
             </h1>
 
             {/* Category filter pills */}
-            <div className="flex flex-wrap gap-2">
+            <div className="flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0">
               {[
                 { slug: "all", label: "All" },
                 { slug: "threading", label: "Threading" },
@@ -403,7 +403,7 @@ export function BookingWizard({
                   type="button"
                   onClick={() => setActiveCategory(cat.slug)}
                   className={cn(
-                    "rounded-full border px-4 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+                    "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer sm:px-4",
                     activeCategory === cat.slug
                       ? "border-brand bg-brand text-white"
                       : "border-border bg-surface-soft text-text-muted hover:text-brand"
@@ -414,7 +414,7 @@ export function BookingWizard({
               ))}
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
               {filteredServices.map((srv) => {
                 const selected = selectedServiceIds.includes(srv.id);
                 return (
@@ -423,22 +423,25 @@ export function BookingWizard({
                     type="button"
                     onClick={() => toggleService(srv.id)}
                     className={cn(
-                      "flex flex-col justify-between rounded-[20px] border p-4 sm:p-5 text-left transition-all cursor-pointer",
+                      "flex items-center justify-between gap-3 rounded-2xl border p-3 text-left transition-all cursor-pointer sm:flex-col sm:items-stretch sm:justify-between sm:p-4",
                       selected
                         ? "border-brand bg-blush/60 shadow-[var(--shadow-subtle)]"
                         : "border-border bg-background hover:border-brand/50"
                     )}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
+                    <div className="min-w-0 flex-1 sm:flex sm:items-start sm:justify-between sm:gap-3">
+                      <div className="min-w-0">
                         <p className="text-[11px] text-text-muted">{srv.categoryName}</p>
-                        <p className="font-display text-2xl font-medium text-brand">
+                        <p className="truncate font-display text-lg font-medium text-brand sm:whitespace-normal sm:text-xl">
                           {srv.name}
+                        </p>
+                        <p className="mt-0.5 text-xs text-text-muted sm:hidden">
+                          {formatDuration(srv.durationMinutes)}
                         </p>
                       </div>
                       <span
                         className={cn(
-                          "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border",
+                          "hidden sm:flex h-6 w-6 shrink-0 items-center justify-center rounded-full border",
                           selected
                             ? "border-brand bg-brand text-white"
                             : "border-border bg-background"
@@ -447,10 +450,28 @@ export function BookingWizard({
                         {selected && <Check className="h-3.5 w-3.5" />}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-xs text-text-muted">{srv.shortDescription}</p>
-                    <div className="mt-3 flex items-center justify-between text-sm font-medium text-brand">
-                      <span>{formatDuration(srv.durationMinutes)}</span>
-                      <span>{formatCurrency(srv.priceCents)}</span>
+
+                    <p className="mt-1.5 hidden text-xs text-text-muted sm:block">
+                      {srv.shortDescription}
+                    </p>
+
+                    <div className="flex shrink-0 items-center gap-2.5 sm:mt-3 sm:justify-between">
+                      <span className="hidden text-sm font-medium text-brand sm:inline">
+                        {formatDuration(srv.durationMinutes)}
+                      </span>
+                      <span className="text-sm font-semibold text-brand sm:font-medium">
+                        {formatCurrency(srv.priceCents)}
+                      </span>
+                      <span
+                        className={cn(
+                          "flex sm:hidden h-5 w-5 shrink-0 items-center justify-center rounded-full border",
+                          selected
+                            ? "border-brand bg-brand text-white"
+                            : "border-border bg-background"
+                        )}
+                      >
+                        {selected && <Check className="h-3 w-3" />}
+                      </span>
                     </div>
                   </button>
                 );
@@ -459,7 +480,7 @@ export function BookingWizard({
           </div>
 
           <div className="lg:col-span-4">
-            <Card tone="soft" className="sticky top-24 space-y-5 p-6">
+            <Card tone="soft" className="sticky top-24 space-y-4 p-5 sm:space-y-5 sm:p-6">
               <h2 className="font-display text-2xl font-medium text-brand">
                 Appointment summary
               </h2>
@@ -499,6 +520,30 @@ export function BookingWizard({
               </Button>
             </Card>
           </div>
+
+          {/* Mobile sticky bar so user doesn't have to scroll to continue */}
+          {selectedServiceIds.length > 0 && (
+            <div className="fixed inset-x-3 bottom-[68px] z-30 flex items-center justify-between gap-3 rounded-2xl border border-border bg-white/95 px-4 py-2.5 shadow-lg backdrop-blur lg:hidden">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-brand">
+                  {selectedServiceIds.length}{" "}
+                  {selectedServiceIds.length === 1 ? "service" : "services"} ·{" "}
+                  {formatCurrency(totalPrice)}
+                </p>
+                <p className="text-[11px] text-text-muted">
+                  {formatDuration(totalDuration)} total
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => setStep(2)}
+              >
+                Continue
+              </Button>
+            </div>
+          )}
         </div>
       )}
 

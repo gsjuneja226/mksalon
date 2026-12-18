@@ -75,13 +75,13 @@ export default async function GalleryPage() {
   const items = await getGalleryItems();
 
   return (
-    <div className="mx-auto max-w-6xl space-y-12 px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
-      <header className="max-w-2xl space-y-3">
-        <h1 className="font-display text-5xl font-medium text-brand sm:text-6xl">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:space-y-10 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
+      <header className="max-w-2xl space-y-2">
+        <h1 className="font-display text-3xl font-medium text-brand sm:text-5xl">
           Studio gallery
         </h1>
-        <p className="text-base text-text-muted">
-          A look at our brow artistry, lash work, and quiet treatment suites. Studio photos can be uploaded anytime from the admin gallery manager.
+        <p className="text-sm text-text-muted sm:text-base">
+          A look at our brow artistry, lash work, and quiet treatment suites.
         </p>
       </header>
 

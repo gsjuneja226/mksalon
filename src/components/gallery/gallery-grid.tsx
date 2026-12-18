@@ -36,15 +36,15 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
   }, []);
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap gap-2">
+    <div className="space-y-5 sm:space-y-8">
+      <div className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
         {CATEGORIES.map((cat) => (
           <button
             key={cat}
             type="button"
             onClick={() => setSelectedCategory(cat)}
             className={cn(
-              "rounded-full border px-4 py-1.5 text-sm font-medium transition-colors cursor-pointer",
+              "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer sm:px-4 sm:text-sm",
               selectedCategory === cat
                 ? "border-brand bg-brand text-white"
                 : "border-border bg-surface-soft text-text-muted hover:text-brand"
@@ -55,43 +55,40 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
         ))}
       </div>
 
-      <div className="columns-1 gap-6 space-y-6 sm:columns-2 lg:columns-3">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
         {filtered.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => setActiveItem(item)}
-            className="group relative block w-full break-inside-avoid overflow-hidden rounded-[24px] border border-border bg-surface-soft text-left transition-shadow hover:shadow-[var(--shadow-soft)] cursor-pointer"
+            className="group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-surface-soft text-left transition-shadow hover:shadow-[var(--shadow-soft)] cursor-pointer sm:rounded-[24px]"
           >
             {item.imageUrl ? (
-              <div className="relative w-full overflow-hidden">
+              <div className="relative aspect-[4/3] w-full overflow-hidden">
                 <Image
                   src={item.imageUrl}
                   alt={item.altText}
-                  width={600}
-                  height={item.aspect === "tall" ? 760 : 500}
+                  fill
+                  sizes="(max-width: 640px) 50vw, (max-width: 1024px) 50vw, 33vw"
                   loading="lazy"
-                  className="h-auto w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                 />
               </div>
             ) : (
-              <div
-                className={cn(
-                  "flex flex-col items-center justify-center bg-gradient-to-br from-surface-soft via-blush/40 to-surface-soft p-8 text-center",
-                  item.aspect === "tall" ? "h-80" : "h-60"
-                )}
-              >
-                <Sparkle size={22} className="text-brand/70" />
-                <p className="mt-3 font-display text-2xl font-medium text-brand">
+              <div className="flex aspect-[4/3] flex-col items-center justify-center bg-gradient-to-br from-surface-soft via-blush/40 to-surface-soft p-4 text-center sm:p-8">
+                <Sparkle size={20} className="text-brand/70" />
+                <p className="mt-2 font-display text-lg font-medium text-brand sm:text-2xl">
                   {item.title}
                 </p>
-                <p className="mt-1 text-xs text-text-muted">{item.category}</p>
+                <p className="mt-0.5 text-[11px] text-text-muted">{item.category}</p>
               </div>
             )}
-            <div className="p-4 bg-background">
-              <p className="text-sm font-medium text-brand">{item.title}</p>
+            <div className="p-2.5 sm:p-4 bg-background">
+              <p className="truncate text-xs font-medium text-brand sm:text-sm">{item.title}</p>
               {item.caption && (
-                <p className="mt-0.5 text-xs text-text-muted">{item.caption}</p>
+                <p className="mt-0.5 hidden line-clamp-2 text-xs text-text-muted sm:block">
+                  {item.caption}
+                </p>
               )}
             </div>
           </button>

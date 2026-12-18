@@ -1,10 +1,8 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const SLIDES = [
@@ -98,20 +96,11 @@ export function HeroSlider() {
         {/* Light bottom gradient for contrast */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
 
-        {/* Small bottom-left title + Book button (no big box) */}
-        <div className="absolute bottom-4 left-4 z-20 flex flex-wrap items-center gap-3 sm:bottom-6 sm:left-6">
+        {/* Small bottom-left title */}
+        <div className="pointer-events-none absolute bottom-4 left-4 z-20 sm:bottom-6 sm:left-6">
           <h1 className="font-display text-2xl font-medium text-white drop-shadow sm:text-4xl">
             {SLIDES[index].title}
           </h1>
-          <Link
-            href={SLIDES[index].ctaHref}
-            className={cn(
-              buttonVariants({ variant: "primary", size: "sm" }),
-              "bg-white text-text hover:bg-white/90 shadow-sm"
-            )}
-          >
-            Book now
-          </Link>
         </div>
 
         {/* Desktop prev/next arrows */}
