@@ -64,7 +64,13 @@ export function BookingWizard({
   prefillNotes?: string;
 }) {
   const [step, setStep] = React.useState<1 | 2 | 3 | 4 | 5>(1);
-  const [activeCategory, setActiveCategory] = React.useState<string>("all");
+  const [activeCategory, setActiveCategory] = React.useState<string>(() => {
+    if (preselectedServiceSlug) {
+      const match = services.find((s) => s.slug === preselectedServiceSlug);
+      if (match) return match.categorySlug;
+    }
+    return "threading";
+  });
   const [selectedServiceIds, setSelectedServiceIds] = React.useState<string[]>(() => {
     if (preselectedServiceSlug) {
       const match = services.find((s) => s.slug === preselectedServiceSlug);
@@ -335,27 +341,32 @@ export function BookingWizard({
     }
   }
 
-  const STEP_LABELS = ["Services", "Date & time", "Your details", "Verify & confirm"];
+  const STEP_LABELS = [
+    { full: "Services", short: "Services" },
+    { full: "Date & time", short: "Time" },
+    { full: "Your details", short: "Details" },
+    { full: "Verify & confirm", short: "Confirm" },
+  ];
 
   return (
-    <div className="space-y-6 pb-16 md:pb-0">
+    <div className="space-y-4 pb-20 sm:space-y-6 md:pb-0">
       {step < 5 && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-3 sm:space-y-4">
+          <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <StoreStatusChip status={storeStatus} />
             <p className="text-xs text-text-muted">{SALON_CONFIG.policies.paymentNote}</p>
           </div>
 
-          <nav aria-label="Booking progress" className="grid grid-cols-4 gap-2">
+          <nav aria-label="Booking progress" className="grid grid-cols-4 gap-1.5 sm:gap-2">
             {STEP_LABELS.map((label, idx) => {
               const stepNum = (idx + 1) as 1 | 2 | 3 | 4;
               const isDone = step > stepNum;
               const isCurrent = step === stepNum;
               return (
                 <div
-                  key={label}
+                  key={label.full}
                   className={cn(
-                    "rounded-2xl border px-2.5 py-2 text-center text-xs transition-colors sm:text-left sm:px-3",
+                    "rounded-xl border px-1.5 py-1.5 text-center text-[11px] transition-colors sm:rounded-2xl sm:px-3 sm:py-2 sm:text-left sm:text-xs",
                     isCurrent
                       ? "border-brand bg-blush/60 font-medium text-brand"
                       : isDone
@@ -364,10 +375,10 @@ export function BookingWizard({
                   )}
                 >
                   <span className="hidden sm:inline">
-                    {stepNum}. {label}
+                    {stepNum}. {label.full}
                   </span>
                   <span className="sm:hidden">
-                    {stepNum}. {label.split(" ")[0]}
+                    {stepNum}. {label.short}
                   </span>
                 </div>
               );
@@ -378,16 +389,15 @@ export function BookingWizard({
 
       {/* STEP 1: Select Services */}
       {step === 1 && (
-        <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
-          <div className="space-y-4 lg:col-span-8">
+        <div className="grid gap-5 lg:grid-cols-12 lg:gap-8">
+          <div className="min-w-0 space-y-3.5 sm:space-y-4 lg:col-span-8">
             <h1 className="font-display text-2xl font-medium text-brand sm:text-4xl">
               Select your services
             </h1>
 
-            {/* Category filter pills */}
-            <div className="flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0">
+            {/* Wrapped category filter pills (no horizontal scrollbar) */}
+            <div className="flex flex-wrap gap-1.5 sm:gap-2">
               {[
-                { slug: "all", label: "All" },
                 { slug: "threading", label: "Threading" },
                 { slug: "facials", label: "Facials" },
                 { slug: "lashes", label: "Lashes" },
@@ -397,13 +407,14 @@ export function BookingWizard({
                 { slug: "makeup-henna", label: "Makeup & Henna" },
                 { slug: "massages", label: "Massages" },
                 { slug: "hair", label: "Haircuts" },
+                { slug: "all", label: "All" },
               ].map((cat) => (
                 <button
                   key={cat.slug}
                   type="button"
                   onClick={() => setActiveCategory(cat.slug)}
                   className={cn(
-                    "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer sm:px-4",
+                    "rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer sm:px-4 sm:py-1.5",
                     activeCategory === cat.slug
                       ? "border-brand bg-brand text-white"
                       : "border-border bg-surface-soft text-text-muted hover:text-brand"
@@ -423,7 +434,7 @@ export function BookingWizard({
                     type="button"
                     onClick={() => toggleService(srv.id)}
                     className={cn(
-                      "flex items-center justify-between gap-3 rounded-2xl border p-3 text-left transition-all cursor-pointer sm:flex-col sm:items-stretch sm:justify-between sm:p-4",
+                      "flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer sm:flex-col sm:items-stretch sm:justify-between sm:rounded-2xl sm:p-4",
                       selected
                         ? "border-brand bg-blush/60 shadow-[var(--shadow-subtle)]"
                         : "border-border bg-background hover:border-brand/50"
@@ -431,11 +442,13 @@ export function BookingWizard({
                   >
                     <div className="min-w-0 flex-1 sm:flex sm:items-start sm:justify-between sm:gap-3">
                       <div className="min-w-0">
-                        <p className="text-[11px] text-text-muted">{srv.categoryName}</p>
-                        <p className="truncate font-display text-lg font-medium text-brand sm:whitespace-normal sm:text-xl">
+                        <p className="hidden text-[11px] text-text-muted sm:block">
+                          {srv.categoryName}
+                        </p>
+                        <p className="truncate font-display text-base font-medium text-brand sm:whitespace-normal sm:text-xl">
                           {srv.name}
                         </p>
-                        <p className="mt-0.5 text-xs text-text-muted sm:hidden">
+                        <p className="text-[11px] text-text-muted sm:hidden">
                           {formatDuration(srv.durationMinutes)}
                         </p>
                       </div>
@@ -455,7 +468,7 @@ export function BookingWizard({
                       {srv.shortDescription}
                     </p>
 
-                    <div className="flex shrink-0 items-center gap-2.5 sm:mt-3 sm:justify-between">
+                    <div className="flex shrink-0 items-center gap-2 sm:mt-3 sm:justify-between">
                       <span className="hidden text-sm font-medium text-brand sm:inline">
                         {formatDuration(srv.durationMinutes)}
                       </span>
@@ -479,17 +492,17 @@ export function BookingWizard({
             </div>
           </div>
 
-          <div className="lg:col-span-4">
-            <Card tone="soft" className="sticky top-24 space-y-4 p-5 sm:space-y-5 sm:p-6">
-              <h2 className="font-display text-2xl font-medium text-brand">
+          <div className="min-w-0 lg:col-span-4">
+            <Card tone="soft" className="sticky top-24 space-y-4 p-4 sm:space-y-5 sm:p-6">
+              <h2 className="font-display text-xl font-medium text-brand sm:text-2xl">
                 Appointment summary
               </h2>
               {selectedServices.length === 0 ? (
-                <p className="text-sm text-text-muted">
+                <p className="text-xs text-text-muted sm:text-sm">
                   Tap one or more services to see your total duration and in-salon rate.
                 </p>
               ) : (
-                <ul className="space-y-2 text-sm">
+                <ul className="space-y-1.5 text-xs sm:space-y-2 sm:text-sm">
                   {selectedServices.map((s) => (
                     <li key={s.id} className="flex justify-between gap-2">
                       <span>{s.name}</span>
@@ -498,7 +511,7 @@ export function BookingWizard({
                   ))}
                 </ul>
               )}
-              <div className="border-t border-border pt-4 text-sm space-y-1">
+              <div className="border-t border-border pt-3 text-xs space-y-1 sm:pt-4 sm:text-sm">
                 <div className="flex justify-between">
                   <span className="text-text-muted">Total duration</span>
                   <span className="font-medium text-text">{formatDuration(totalDuration)}</span>
@@ -520,42 +533,18 @@ export function BookingWizard({
               </Button>
             </Card>
           </div>
-
-          {/* Mobile sticky bar so user doesn't have to scroll to continue */}
-          {selectedServiceIds.length > 0 && (
-            <div className="fixed inset-x-3 bottom-[68px] z-30 flex items-center justify-between gap-3 rounded-2xl border border-border bg-white/95 px-4 py-2.5 shadow-lg backdrop-blur lg:hidden">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-brand">
-                  {selectedServiceIds.length}{" "}
-                  {selectedServiceIds.length === 1 ? "service" : "services"} ·{" "}
-                  {formatCurrency(totalPrice)}
-                </p>
-                <p className="text-[11px] text-text-muted">
-                  {formatDuration(totalDuration)} total
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => setStep(2)}
-              >
-                Continue
-              </Button>
-            </div>
-          )}
         </div>
       )}
 
       {/* STEP 2: Date & Time */}
       {step === 2 && (
-        <div className="mx-auto max-w-3xl space-y-6">
-          <h1 className="font-display text-4xl font-medium text-brand">
+        <div className="mx-auto max-w-3xl space-y-4 sm:space-y-6">
+          <h1 className="font-display text-2xl font-medium text-brand sm:text-4xl">
             Select date &amp; time
           </h1>
 
-          <Card tone="soft" className="p-5 sm:p-6 space-y-4">
-            <div className="max-w-xs space-y-1.5">
+          <Card tone="soft" className="p-4 sm:p-6 space-y-4">
+            <div className="w-full sm:max-w-xs space-y-1.5">
               <Label htmlFor="booking-date">Preferred date</Label>
               <Input
                 id="booking-date"
@@ -569,7 +558,7 @@ export function BookingWizard({
             {loadingSlots ? (
               <p className="text-sm text-text-muted">Checking real-time availability...</p>
             ) : availability && !availability.available ? (
-              <div className="rounded-2xl border border-blush-deep bg-blush/50 p-5 space-y-3">
+              <div className="rounded-2xl border border-blush-deep bg-blush/50 p-4 sm:p-5 space-y-3">
                 <p className="text-sm font-medium text-brand">
                   No online openings on {selectedDate} ({availability.disabledReason || "Unavailable"})
                 </p>
@@ -584,7 +573,7 @@ export function BookingWizard({
                 )}
               </div>
             ) : (
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+              <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 sm:gap-2 md:grid-cols-5">
                 {availability?.slots.map((slot) => {
                   const active = selectedSlot?.startTimeIso === slot.startTimeIso;
                   return (
@@ -593,7 +582,7 @@ export function BookingWizard({
                       type="button"
                       onClick={() => setSelectedSlot(slot)}
                       className={cn(
-                        "rounded-2xl border px-3 py-2.5 text-center text-sm font-medium transition-colors cursor-pointer",
+                        "rounded-xl border px-2 py-2 text-center text-xs font-medium transition-colors cursor-pointer sm:rounded-2xl sm:px-3 sm:py-2.5 sm:text-sm",
                         active
                           ? "border-brand bg-brand text-white"
                           : "border-border bg-background text-brand hover:bg-blush/50"
@@ -607,7 +596,7 @@ export function BookingWizard({
             )}
           </Card>
 
-          <div className="flex justify-between pt-2">
+          <div className="flex justify-between pt-1">
             <Button type="button" variant="secondary" onClick={() => setStep(1)}>
               Back
             </Button>
@@ -625,13 +614,13 @@ export function BookingWizard({
 
       {/* STEP 3: Customer Login / Notes */}
       {step === 3 && (
-        <div className="mx-auto max-w-2xl space-y-6">
-          <h1 className="font-display text-4xl font-medium text-brand">
+        <div className="mx-auto max-w-2xl space-y-4 sm:space-y-6">
+          <h1 className="font-display text-2xl font-medium text-brand sm:text-4xl">
             Your details
           </h1>
 
           {!customer ? (
-            <Card tone="white" className="p-6 sm:p-7 space-y-4">
+            <Card tone="white" className="p-4 sm:p-7 space-y-4">
               <p className="text-sm text-text-muted">
                 Verify your email with a quick 6-digit code to reserve your appointment.
               </p>
@@ -644,7 +633,7 @@ export function BookingWizard({
               />
             </Card>
           ) : (
-            <Card tone="white" className="p-6 sm:p-7 space-y-5">
+            <Card tone="white" className="p-4 sm:p-7 space-y-4 sm:space-y-5">
               <div className="flex items-center justify-between border-b border-border pb-4">
                 <div>
                   <p className="text-sm font-medium text-brand">{customer.name}</p>
