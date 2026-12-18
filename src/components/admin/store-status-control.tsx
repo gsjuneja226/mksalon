@@ -1,0 +1,198 @@
+"use client";
+
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
+import type { StoreStatusMode } from "@/lib/data/demo-seed";
+
+const STATUS_OPTIONS: { mode: StoreStatusMode; label: string }[] = [
+  { mode: "OPEN", label: "Open" },
+  { mode: "BUSY", label: "Busy (+wait)" },
+  { mode: "FULL", label: "Full today" },
+  { mode: "BOOKING_PAUSED", label: "Booking paused" },
+  { mode: "CLOSED_NOW", label: "Closed now" },
+  { mode: "CLOSED_TODAY", label: "Closed today" },
+  { mode: "CLOSED_RANGE", label: "Closed range" },
+];
+
+export function StoreStatusControl({
+  initialMode,
+  initialMessage,
+  initialWaitMinutes,
+}: {
+  initialMode: StoreStatusMode;
+  initialMessage: string | null;
+  initialWaitMinutes: number | null;
+}) {
+  const router = useRouter();
+  const [mode, setMode] = React.useState<StoreStatusMode>(initialMode);
+  const [message, setMessage] = React.useState(initialMessage || "");
+  const [waitMinutes, setWaitMinutes] = React.useState(
+    initialWaitMinutes ? String(initialWaitMinutes) : "30"
+  );
+  const [autoRevertMinutes, setAutoRevertMinutes] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
+  const [feedback, setFeedback] = React.useState("");
+  const [conflicts, setConflicts] = React.useState<
+    { id: string; reference: string; customerName: string; startTime: string }[]
+  >([]);
+
+  async function applyStatus(
+    targetMode: StoreStatusMode,
+    conflictAction?: "KEEP" | "CANCEL_NOTIFY"
+  ) {
+    setSaving(true);
+    setFeedback("");
+    const res = await fetch("/api/admin/store-status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: targetMode,
+        message: message.trim() || null,
+        waitMinutes:
+          targetMode === "BUSY" || targetMode === "FULL"
+            ? Number(waitMinutes) || 30
+            : null,
+        autoRevertMinutes: autoRevertMinutes ? Number(autoRevertMinutes) : null,
+        conflictAction,
+      }),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      error?: string;
+      affectedBookings?: {
+        id: string;
+        reference: string;
+        customerName: string;
+        startTime: string;
+      }[];
+    };
+    setSaving(false);
+
+    if (!res.ok) {
+      setFeedback(data.error || "Could not update status.");
+      return;
+    }
+
+    setMode(targetMode);
+    if (!conflictAction && data.affectedBookings && data.affectedBookings.length > 0) {
+      setConflicts(data.affectedBookings);
+    } else {
+      setConflicts([]);
+    }
+    setFeedback(`Store status updated to ${targetMode.replace(/_/g, " ")}.`);
+    router.refresh();
+  }
+
+  return (
+    <Card tone="white" className="p-6 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-display text-2xl font-medium text-brand">
+            Live store status control
+          </h2>
+          <p className="text-xs text-text-muted">
+            Updates the hero chip, top banner, /book page, and footer immediately.
+          </p>
+        </div>
+        {feedback && <span className="text-xs font-medium text-success">{feedback}</span>}
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {STATUS_OPTIONS.map((opt) => (
+          <button
+            key={opt.mode}
+            type="button"
+            disabled={saving}
+            onClick={() => applyStatus(opt.mode)}
+            className={cn(
+              "rounded-full border px-4 py-1.5 text-xs font-medium transition-colors cursor-pointer",
+              mode === opt.mode
+                ? "border-brand bg-brand text-white"
+                : "border-border bg-surface-soft text-text hover:bg-blush/60"
+            )}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="space-y-1 sm:col-span-2">
+          <Label htmlFor="status-msg">Public message (optional)</Label>
+          <Input
+            id="status-msg"
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder="e.g., Walk-ins welcome · ~30 min wait"
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <Label htmlFor="wait-min">Wait (min)</Label>
+            <Input
+              id="wait-min"
+              type="number"
+              min={0}
+              max={240}
+              value={waitMinutes}
+              onChange={(e) => setWaitMinutes(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="revert-min">Auto-revert (min)</Label>
+            <Input
+              id="revert-min"
+              type="number"
+              min={5}
+              placeholder="Optional"
+              value={autoRevertMinutes}
+              onChange={(e) => setAutoRevertMinutes(e.target.value)}
+            />
+          </div>
+        </div>
+      </div>
+
+      {conflicts.length > 0 && (
+        <div className="rounded-2xl border border-warning/40 bg-warning/10 p-4 space-y-3">
+          <p className="text-sm font-medium text-text">
+            {conflicts.length} existing booking(s) fall within this closure/full window:
+          </p>
+          <ul className="space-y-1 text-xs text-text-muted">
+            {conflicts.map((c) => (
+              <li key={c.id}>
+                {c.reference} · {c.customerName} ·{" "}
+                {new Date(c.startTime).toLocaleTimeString("en-US", {
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => setConflicts([])}
+            >
+              Keep existing bookings
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              onClick={() => applyStatus(mode, "CANCEL_NOTIFY")}
+            >
+              Cancel &amp; notify customers
+            </Button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}

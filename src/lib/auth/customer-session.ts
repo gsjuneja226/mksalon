@@ -1,0 +1,82 @@
+import crypto from "crypto";
+import { cookies } from "next/headers";
+import { prisma } from "@/lib/db/prisma";
+
+const COOKIE_NAME = "mk_customer_session";
+const SESSION_TTL_DAYS = 30;
+
+function hashSessionToken(token: string): string {
+  const secret = process.env.CUSTOMER_SESSION_SECRET || "dev-customer-session-secret";
+  return crypto.createHmac("sha256", secret).update(token).digest("hex");
+}
+
+export async function createCustomerSession(params: {
+  customerId: string;
+  userAgent?: string;
+  ipAddress?: string;
+}) {
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  const tokenHash = hashSessionToken(rawToken);
+  const expiresAt = new Date(Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000);
+
+  await prisma.customerSession.create({
+    data: {
+      customerId: params.customerId,
+      tokenHash,
+      expiresAt,
+      userAgent: params.userAgent,
+      ipAddress: params.ipAddress,
+    },
+  });
+
+  const cookieStore = await cookies();
+  cookieStore.set(COOKIE_NAME, rawToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires: expiresAt,
+  });
+}
+
+export async function getCurrentCustomer() {
+  try {
+    const cookieStore = await cookies();
+    const rawToken = cookieStore.get(COOKIE_NAME)?.value;
+    if (!rawToken) return null;
+
+    const tokenHash = hashSessionToken(rawToken);
+    const session = await prisma.customerSession.findUnique({
+      where: { tokenHash },
+      include: { customer: true },
+    });
+
+    if (!session || session.expiresAt <= new Date() || session.customer.deletedAt) {
+      return null;
+    }
+
+    // Sliding expiry: extend if older than 1 day since last activity
+    const oneDayMs = 24 * 60 * 60 * 1000;
+    if (Date.now() - session.lastActiveAt.getTime() > oneDayMs) {
+      const nextExpiresAt = new Date(Date.now() + SESSION_TTL_DAYS * oneDayMs);
+      await prisma.customerSession.update({
+        where: { id: session.id },
+        data: { lastActiveAt: new Date(), expiresAt: nextExpiresAt },
+      });
+    }
+
+    return session.customer;
+  } catch {
+    return null;
+  }
+}
+
+export async function revokeCurrentCustomerSession() {
+  const cookieStore = await cookies();
+  const rawToken = cookieStore.get(COOKIE_NAME)?.value;
+  if (rawToken) {
+    const tokenHash = hashSessionToken(rawToken);
+    await prisma.customerSession.deleteMany({ where: { tokenHash } }).catch(() => {});
+  }
+  cookieStore.delete(COOKIE_NAME);
+}

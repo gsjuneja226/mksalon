@@ -1,0 +1,170 @@
+import crypto from "crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { BookingSource, BookingStatus } from "@prisma/client";
+import { z } from "zod";
+import { prisma } from "@/lib/db/prisma";
+import { requireAdminSession } from "@/lib/auth/admin-auth";
+import { recordAuditLog } from "@/lib/db/audit";
+
+const manualBookingSchema = z.object({
+  customerEmail: z.string().trim().email(),
+  customerName: z.string().trim().min(2),
+  customerPhone: z.string().trim().optional(),
+  serviceIds: z.array(z.string().min(1)).min(1),
+  staffId: z.string().min(1),
+  startTimeIso: z.string().datetime(),
+  source: z.enum(["PHONE", "WALK_IN"]).default("PHONE"),
+  notes: z.string().max(600).optional(),
+});
+
+export async function GET(req: NextRequest) {
+  const admin = await requireAdminSession();
+  if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const { searchParams } = new URL(req.url);
+  const statusFilter = searchParams.get("status") as BookingStatus | null;
+  const search = searchParams.get("q")?.trim() || "";
+  const format = searchParams.get("format");
+
+  const where = {
+    ...(admin.role === "STAFF" && admin.staffId ? { staffId: admin.staffId } : {}),
+    ...(statusFilter ? { status: statusFilter } : {}),
+    ...(search
+      ? {
+          OR: [
+            { reference: { contains: search, mode: "insensitive" as const } },
+            { customer: { name: { contains: search, mode: "insensitive" as const } } },
+            { customer: { email: { contains: search, mode: "insensitive" as const } } },
+          ],
+        }
+      : {}),
+  };
+
+  const bookings = await prisma.booking.findMany({
+    where,
+    include: {
+      customer: { select: { id: true, name: true, email: true, phone: true } },
+      staff: { select: { id: true, name: true, accentTint: true } },
+      items: true,
+    },
+    orderBy: { startTime: "desc" },
+    take: 200,
+  });
+
+  if (format === "csv") {
+    const header = [
+      "Reference",
+      "Status",
+      "Source",
+      "StartTimeUTC",
+      "Customer",
+      "Email",
+      "Staff",
+      "Services",
+      "PriceUSD",
+    ].join(",");
+    const rows = bookings.map((b) =>
+      [
+        b.reference,
+        b.status,
+        b.source,
+        b.startTime.toISOString(),
+        `"${b.customer.name.replace(/"/g, '""')}"`,
+        b.customer.email,
+        `"${(b.staff?.name || "Unassigned").replace(/"/g, '""')}"`,
+        `"${b.items.map((i) => i.serviceNameSnapshot).join(" + ").replace(/"/g, '""')}"`,
+        (b.totalPriceCents / 100).toFixed(2),
+      ].join(",")
+    );
+    return new NextResponse([header, ...rows].join("\n"), {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="mk-bookings-export.csv"`,
+      },
+    });
+  }
+
+  return NextResponse.json({ bookings });
+}
+
+export async function POST(req: NextRequest) {
+  const admin = await requireAdminSession();
+  if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const body = await req.json();
+  const parsed = manualBookingSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid manual booking" },
+      { status: 400 }
+    );
+  }
+
+  const email = parsed.data.customerEmail.toLowerCase();
+  const customer = await prisma.customer.upsert({
+    where: { email },
+    update: {
+      name: parsed.data.customerName,
+      phone: parsed.data.customerPhone || undefined,
+    },
+    create: {
+      email,
+      name: parsed.data.customerName,
+      phone: parsed.data.customerPhone || null,
+      verifiedEmail: false,
+    },
+  });
+
+  const services = await prisma.service.findMany({
+    where: { id: { in: parsed.data.serviceIds } },
+  });
+  if (services.length === 0) {
+    return NextResponse.json({ error: "No valid services selected" }, { status: 400 });
+  }
+
+  const startTime = new Date(parsed.data.startTimeIso);
+  const totalDurationMinutes = services.reduce((s, x) => s + x.durationMinutes, 0);
+  const totalPriceCents = services.reduce((s, x) => s + x.priceCents, 0);
+  const endTime = new Date(startTime.getTime() + totalDurationMinutes * 60 * 1000);
+  const reference = `MK-${new Date().getUTCFullYear()}-${crypto.randomInt(1000, 9999)}`;
+
+  const booking = await prisma.booking.create({
+    data: {
+      reference,
+      customerId: customer.id,
+      staffId: parsed.data.staffId,
+      status: BookingStatus.CONFIRMED,
+      source:
+        parsed.data.source === "WALK_IN"
+          ? BookingSource.WALK_IN
+          : BookingSource.PHONE,
+      startTime,
+      endTime,
+      totalDurationMinutes,
+      totalPriceCents,
+      notes: parsed.data.notes || null,
+      items: {
+        create: services.map((s) => ({
+          serviceId: s.id,
+          staffId: parsed.data.staffId,
+          serviceNameSnapshot: s.name,
+          durationMinutesSnapshot: s.durationMinutes,
+          bufferMinutesSnapshot: s.bufferMinutes,
+          priceCentsSnapshot: s.priceCents,
+        })),
+      },
+    },
+    include: { customer: true, staff: true, items: true },
+  });
+
+  await recordAuditLog({
+    actorUserId: admin.id,
+    actorEmail: admin.email,
+    action: "MANUAL_BOOKING_CREATED",
+    entityType: "Booking",
+    entityId: booking.id,
+    after: booking,
+  });
+
+  return NextResponse.json({ ok: true, booking });
+}
