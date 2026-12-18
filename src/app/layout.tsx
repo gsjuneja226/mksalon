@@ -6,6 +6,7 @@ import { DEMO_STORE_STATUS } from "@/lib/data/demo-seed";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { MobileStickyBar } from "@/components/layout/mobile-sticky-bar";
+import { ScrollToTop } from "@/components/layout/scroll-to-top";
 import { StoreStatusBanner } from "@/components/brand/store-status-chip";
 import { SalonJsonLd } from "@/components/seo/json-ld";
 import { CookieConsentAndAnalytics } from "@/components/privacy/cookie-consent";
@@ -42,6 +43,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${cormorant.variable} ${jost.variable}`}>
       <body className="min-h-screen flex flex-col bg-background text-foreground antialiased">
+        <ScrollToTop />
         <SalonJsonLd />
         <StoreStatusBanner status={DEMO_STORE_STATUS} />
         <SiteHeader status={DEMO_STORE_STATUS} />

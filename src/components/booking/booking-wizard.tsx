@@ -147,6 +147,10 @@ export function BookingWizard({
   }, [selectedServiceIds, selectedDate, selectedSlot, notes, step]);
 
   React.useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [step]);
+
+  React.useEffect(() => {
     if (cooldown <= 0) return;
     const timer = setInterval(() => {
       setCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
