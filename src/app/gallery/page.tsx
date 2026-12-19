@@ -46,6 +46,33 @@ const DEMO_GALLERY: GalleryItem[] = [
     caption: "Lymphatic sculpting massage and barrier-kind hydro-jelly care.",
     aspect: "tall",
   },
+  {
+    id: "gal-5",
+    title: "Permanent Makeup Artistry",
+    category: "Brows",
+    imageUrl: "/images/salon/pmu-1.jpg",
+    altText: "Permanent makeup powder brows and lip blush",
+    caption: "Soft ombré powder brows and natural lip blush tailored to your tone.",
+    aspect: "square",
+  },
+  {
+    id: "gal-6",
+    title: "Japanese Head Spa & Massage",
+    category: "Facials",
+    imageUrl: "/images/salon/headspa-1.jpg",
+    altText: "Luxury Japanese head spa treatment",
+    caption: "Warm herbal mist, scalp therapy, and deep relaxation.",
+    aspect: "wide",
+  },
+  {
+    id: "gal-7",
+    title: "Precision Brow Threading",
+    category: "Brows",
+    imageUrl: "/images/salon/brows-3.jpg",
+    altText: "Organic cotton eyebrow threading",
+    caption: "Clean, crisp shaping with gentle organic cotton thread.",
+    aspect: "square",
+  },
 ];
 
 async function getGalleryItems(): Promise<GalleryItem[]> {

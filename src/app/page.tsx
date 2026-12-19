@@ -43,11 +43,11 @@ const HOME_GALLERY_FALLBACK: HomeGalleryTile[] = [
   },
   {
     id: "hg-4",
-    title: "Calm Private Suites",
-    category: "Studio",
-    imageUrl: "/images/salon/studio-1.jpg",
-    altText: "MK Salon & Spa calm private treatment suite",
-    caption: "Warm linens and quiet treatment rooms in Pickerington, OH.",
+    title: "Japanese Head Spa",
+    category: "Massages",
+    imageUrl: "/images/salon/headspa-1.jpg",
+    altText: "Luxury Japanese head spa and scalp massage",
+    caption: "Restorative scalp mist, waterfall rinse, and neck & shoulder massage.",
   },
   {
     id: "hg-5",
@@ -75,11 +75,11 @@ const HOME_GALLERY_FALLBACK: HomeGalleryTile[] = [
   },
   {
     id: "hg-8",
-    title: "Precision Brow Threading",
-    category: "Brows",
-    imageUrl: "/images/salon/brows-1.jpg",
-    altText: "Precision organic cotton brow threading",
-    caption: "Clean, symmetrical arches without harsh irritation.",
+    title: "Permanent Makeup & Lip Blush",
+    category: "PMU",
+    imageUrl: "/images/salon/pmu-1.jpg",
+    altText: "Permanent makeup powder brows and lip blush artistry",
+    caption: "Natural ombré powder brows and custom lip blush.",
   },
 ];
 

@@ -5,10 +5,10 @@ import { Sparkle } from "@/components/brand/sparkle";
 
 const QUADRANTS = [
   {
-    title: "Brows",
-    subtitle: "Threading & lamination",
-    imageUrl: "/images/salon/brows-1.jpg",
-    href: "/services#brows",
+    title: "Brows & PMU",
+    subtitle: "Threading, lamination & powder brows",
+    imageUrl: "/images/salon/pmu-1.jpg",
+    href: "/services#permanent-makeup",
   },
   {
     title: "Lashes",
@@ -23,10 +23,10 @@ const QUADRANTS = [
     href: "/services#facials",
   },
   {
-    title: "Calm Studio",
-    subtitle: "Walk-ins welcome",
-    imageUrl: "/images/salon/studio-1.jpg",
-    href: "/gallery",
+    title: "Head Spa",
+    subtitle: "Japanese head spa & massages",
+    imageUrl: "/images/salon/headspa-1.jpg",
+    href: "/services#massages",
   },
 ];
 

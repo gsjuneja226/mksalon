@@ -1,3 +1,4 @@
+import { getCurrentScheduleStatus } from "@/lib/config/salon";
 import { prisma } from "./prisma";
 import {
   DEMO_CATEGORIES,
@@ -19,9 +20,20 @@ function hasDatabaseUrl(): boolean {
   return Boolean(url && !url.includes("user:password@localhost"));
 }
 
+function getLiveFallbackStatus(): PublicStoreStatus {
+  const schedule = getCurrentScheduleStatus();
+  return {
+    ...DEMO_STORE_STATUS,
+    mode: schedule.isOpen ? "OPEN" : "CLOSED_NOW",
+    headline: schedule.headline,
+    bookingEnabledToday: schedule.isOpen,
+    bookingEnabledFuture: true,
+  };
+}
+
 export async function getPublicStoreStatus(): Promise<PublicStoreStatus> {
   if (!hasDatabaseUrl()) {
-    return DEMO_STORE_STATUS;
+    return getLiveFallbackStatus();
   }
 
   try {
@@ -29,14 +41,27 @@ export async function getPublicStoreStatus(): Promise<PublicStoreStatus> {
       orderBy: { updatedAt: "desc" },
     });
 
-    if (!record) return DEMO_STORE_STATUS;
+    if (!record) return getLiveFallbackStatus();
 
     // Check if autoRevertAt has elapsed
     if (record.autoRevertAt && record.autoRevertAt <= new Date()) {
-      return DEMO_STORE_STATUS;
+      return getLiveFallbackStatus();
     }
 
     const mode = record.mode;
+    if (mode === "OPEN") {
+      const schedule = getCurrentScheduleStatus();
+      return {
+        mode: schedule.isOpen ? "OPEN" : "CLOSED_NOW",
+        headline: schedule.headline,
+        detail: record.message,
+        waitMinutes: record.waitMinutes,
+        reopensAtLabel: null,
+        bookingEnabledToday: schedule.isOpen,
+        bookingEnabledFuture: true,
+      };
+    }
+
     const waitText = record.waitMinutes ? ` · about ${record.waitMinutes} min wait` : "";
     const reopenText = record.reopensAt
       ? `Reopens ${record.reopensAt.toLocaleString("en-US", {
@@ -47,7 +72,6 @@ export async function getPublicStoreStatus(): Promise<PublicStoreStatus> {
       : null;
 
     const headlineMap: Record<typeof mode, string> = {
-      OPEN: "Open now",
       BUSY: `Busy${waitText}`,
       FULL: "Fully booked today",
       BOOKING_PAUSED: "Online booking paused",
@@ -62,11 +86,11 @@ export async function getPublicStoreStatus(): Promise<PublicStoreStatus> {
       detail: record.message,
       waitMinutes: record.waitMinutes,
       reopensAtLabel: reopenText,
-      bookingEnabledToday: mode === "OPEN" || mode === "BUSY",
+      bookingEnabledToday: mode === "BUSY",
       bookingEnabledFuture: mode !== "BOOKING_PAUSED" && mode !== "CLOSED_RANGE",
     };
   } catch {
-    return DEMO_STORE_STATUS;
+    return getLiveFallbackStatus();
   }
 }
 

@@ -8,20 +8,31 @@ import type { DemoService, ServiceCategorySlug } from "@/lib/data/demo-seed";
 import { cn } from "@/lib/utils";
 
 const TABS: { slug: "all" | ServiceCategorySlug; label: string }[] = [
-  { slug: "all", label: "All" },
+  { slug: "all", label: "Featured" },
   { slug: "threading", label: "Threading" },
   { slug: "facials", label: "Facials" },
   { slug: "lashes", label: "Lashes" },
-  { slug: "waxing", label: "Waxing" },
+  { slug: "permanent-makeup", label: "PMU" },
+  { slug: "massages", label: "Head Spa" },
+];
+
+const FEATURED_SLUGS = [
+  "eyebrow-threading",
+  "eyebrow-lamination-tint",
+  "lash-lift-tint",
+  "hydra-facial",
+  "microblading-eyebrows",
+  "deluxe-japanese-head-spa",
+  "back-neck-massage",
 ];
 
 const SERVICE_IMAGES: Record<string, string> = {
-  "eyebrow-threading": "/images/salon/brows-1.jpg",
+  "eyebrow-threading": "/images/salon/brows-3.jpg",
   "eyebrow-lamination-tint": "/images/salon/brows-2.jpg",
   "eyebrow-tint": "/images/salon/brows-2.jpg",
   "henna-eyebrow": "/images/salon/brows-2.jpg",
   "upper-lip-threading": "/images/salon/brows-1.jpg",
-  "full-face-threading": "/images/salon/brows-1.jpg",
+  "full-face-threading": "/images/salon/brows-3.jpg",
   "cluster-eyelash-extensions": "/images/salon/lashes-1.jpg",
   "lash-lift-tint": "/images/salon/lashes-2.jpg",
   "eyelash-tint": "/images/salon/lashes-2.jpg",
@@ -31,12 +42,26 @@ const SERVICE_IMAGES: Record<string, string> = {
   "hydra-facial": "/images/salon/facial-2.jpg",
   "anti-ageing-facial": "/images/salon/facial-2.jpg",
   "micro-needling-facial": "/images/salon/facial-2.jpg",
+  "microblading-eyebrows": "/images/salon/pmu-1.jpg",
+  "lip-blush": "/images/salon/pmu-1.jpg",
+  "permanent-eyeliner": "/images/salon/pmu-1.jpg",
+  "deluxe-japanese-head-spa": "/images/salon/headspa-1.jpg",
+  "japanese-head-massage": "/images/salon/headspa-1.jpg",
+  "express-head-massage": "/images/salon/headspa-1.jpg",
+  "back-neck-massage": "/images/salon/headspa-1.jpg",
+  "hair-oil-massage": "/images/salon/headspa-1.jpg",
 };
 
 function getServiceImage(srv: DemoService): string {
   if (SERVICE_IMAGES[srv.slug]) return SERVICE_IMAGES[srv.slug];
-  if (srv.categorySlug === "threading" || srv.categorySlug === "permanent-makeup") {
+  if (srv.categorySlug === "threading") {
     return "/images/salon/brows-1.jpg";
+  }
+  if (srv.categorySlug === "permanent-makeup") {
+    return "/images/salon/pmu-1.jpg";
+  }
+  if (srv.categorySlug === "massages") {
+    return "/images/salon/headspa-1.jpg";
   }
   if (srv.categorySlug === "lashes") return "/images/salon/lashes-1.jpg";
   if (srv.categorySlug === "facials" || srv.categorySlug === "addons") {
@@ -48,10 +73,13 @@ function getServiceImage(srv: DemoService): string {
 export function HomeServicesGrid({ services }: { services: DemoService[] }) {
   const [selected, setSelected] = React.useState<"all" | ServiceCategorySlug>("all");
 
-  // Show up to 7 tiles + 8th "All services ->" tile to form a clean 4x2 mobile grid
+  // Show 7 featured tiles across all specialties (including PMU & Head Spa) + 8th "All services ->" tile
+  const curated = FEATURED_SLUGS.map((slug) => services.find((s) => s.slug === slug)).filter(
+    (s): s is DemoService => Boolean(s)
+  );
   const visible =
     selected === "all"
-      ? services.slice(0, 7)
+      ? (curated.length >= 7 ? curated.slice(0, 7) : services.slice(0, 7))
       : services.filter((s) => s.categorySlug === selected).slice(0, 7);
 
   return (

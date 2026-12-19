@@ -1,4 +1,8 @@
+"use client";
+
+import * as React from "react";
 import Link from "next/link";
+import { getCurrentScheduleStatus } from "@/lib/config/salon";
 import { cn } from "@/lib/utils";
 import type { PublicStoreStatus, StoreStatusMode } from "@/lib/data/demo-seed";
 
@@ -41,7 +45,33 @@ export function StoreStatusChip({
   status: PublicStoreStatus;
   className?: string;
 }) {
-  const tone = getToneClasses(status.mode);
+  const isScheduleDriven =
+    status.mode === "OPEN" ||
+    (status.mode === "CLOSED_NOW" && !status.reopensAtLabel);
+
+  const [liveSchedule, setLiveSchedule] = React.useState<{
+    isOpen: boolean;
+    headline: string;
+  } | null>(null);
+
+  React.useEffect(() => {
+    if (!isScheduleDriven) return;
+    const update = () => setLiveSchedule(getCurrentScheduleStatus());
+    update();
+    const timer = setInterval(update, 60_000);
+    return () => clearInterval(timer);
+  }, [isScheduleDriven]);
+
+  const effectiveMode: StoreStatusMode =
+    isScheduleDriven && liveSchedule
+      ? liveSchedule.isOpen
+        ? "OPEN"
+        : "CLOSED_NOW"
+      : status.mode;
+  const effectiveHeadline =
+    isScheduleDriven && liveSchedule ? liveSchedule.headline : status.headline;
+
+  const tone = getToneClasses(effectiveMode);
 
   return (
     <div
@@ -57,7 +87,7 @@ export function StoreStatusChip({
         className={cn("h-2 w-2 rounded-full shrink-0", tone.dot)}
         aria-hidden="true"
       />
-      <span>{status.headline}</span>
+      <span>{effectiveHeadline}</span>
     </div>
   );
 }

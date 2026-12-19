@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Star } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, Star } from "lucide-react";
+import { SALON_CONFIG } from "@/lib/config/salon";
 import { cn } from "@/lib/utils";
 import type { DemoReview } from "@/lib/data/demo-seed";
 
@@ -47,6 +49,8 @@ function GoogleGIcon() {
 }
 
 export function HomeReviewsSection({ reviews }: { reviews: DemoReview[] }) {
+  const [paused, setPaused] = React.useState(false);
+
   const cards: ReviewCardItem[] = reviews.map((r, i) => ({
     id: r.id,
     authorName: r.authorName,
@@ -56,28 +60,55 @@ export function HomeReviewsSection({ reviews }: { reviews: DemoReview[] }) {
     avatarBg: AVATAR_COLORS[i % AVATAR_COLORS.length],
   }));
 
-  // Duplicate list for seamless continuous marquee loop
+  // Duplicate list for seamless continuous marquee loop (second set is aria-hidden)
   const track = [...cards, ...cards];
 
   return (
     <section className="overflow-hidden bg-surface-soft/90 py-8 sm:py-12">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="text-center space-y-1">
+        <div className="text-center space-y-1.5">
           <h2 className="font-display text-2xl font-semibold text-text sm:text-4xl">
             Reviews
           </h2>
           <p className="text-xs font-semibold text-text sm:text-sm">
             Rated 5★ by 89 reviewers on Google
           </p>
+          <div className="flex flex-wrap items-center justify-center gap-4 pt-1 text-xs font-medium text-brand">
+            <Link
+              href="/reviews"
+              className="underline underline-offset-4 hover:opacity-80"
+            >
+              Read all reviews
+            </Link>
+            <a
+              href={SALON_CONFIG.googleReviewsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 underline underline-offset-4 hover:opacity-80"
+            >
+              <span>Leave a Google review</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          </div>
         </div>
       </div>
 
-      {/* Continuous auto-scrolling slider */}
-      <div className="mt-6 w-full overflow-hidden">
-        <div className="animate-reviews-marquee gap-4 px-4">
+      {/* Continuous auto-scrolling slider; pauses on hover or touch */}
+      <div
+        className="mt-6 w-full overflow-hidden"
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        onTouchStart={() => setPaused(true)}
+        onTouchEnd={() => setPaused(false)}
+      >
+        <div
+          className="animate-reviews-marquee gap-4 px-4"
+          style={{ animationPlayState: paused ? "paused" : "running" }}
+        >
           {track.map((item, idx) => (
             <article
               key={`${item.id}-${idx}`}
+              aria-hidden={idx >= cards.length}
               className="flex w-[290px] shrink-0 flex-col justify-between rounded-2xl border border-border/80 bg-white p-5 shadow-[var(--shadow-subtle)] sm:w-[330px]"
             >
               <div className="space-y-3">

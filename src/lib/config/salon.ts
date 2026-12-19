@@ -14,11 +14,12 @@ export const SALON_CONFIG = {
   aboutLong:
     "Serving Pickerington, Reynoldsburg, Canal Winchester, and Columbus, our licensed beauty experts deliver clean, precise, and natural-looking results in a hygienic, welcoming environment.",
   address: {
-    street: "7905",
+    street: "7905 Refugee Rd",
     city: "Pickerington",
     state: "OH",
     zip: "43147",
-    full: "7905 Pickerington, OH 43147",
+    country: "United States",
+    full: "7905 Refugee Rd, Pickerington, OH 43147",
     isDemo: false,
   },
   phone: {
@@ -33,7 +34,11 @@ export const SALON_CONFIG = {
   },
   timezone: process.env.NEXT_PUBLIC_SALON_TIMEZONE || "America/New_York",
   googleMapsUrl:
-    "https://www.google.com/maps/dir//%27%27/data=!4m8!4m7!1m0!1m5!1m1!1s0x88387b007c430e0b:0xbc1b9caf8676dac7!2m2!1d-82.7365897!2d39.906118",
+    "https://www.google.com/maps/dir/?api=1&destination=7905+Refugee+Rd,+Pickerington,+OH+43147",
+  googlePlaceUrl:
+    "https://www.google.com/maps/search/?api=1&query=MK+Salon+%26+Spa,+7905+Refugee+Rd,+Pickerington,+OH+43147",
+  googleReviewsUrl:
+    "https://www.google.com/maps/search/?api=1&query=MK+Salon+%26+Spa+Pickerington+OH+reviews",
   social: {
     instagram: "https://www.instagram.com/mksalonandspa",
     facebook: "https://www.facebook.com/mksalonandspapickerington",
@@ -65,3 +70,77 @@ export const SALON_CONFIG = {
     maxNoShowStrikes: 3,
   },
 } as const;
+
+const WEEKDAY_MAP: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+function formatTime12h(hhmm: string): string {
+  const [hStr, mStr] = hhmm.split(":");
+  const h = Number(hStr);
+  const m = Number(mStr);
+  const suffix = h >= 12 ? "pm" : "am";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return m === 0 ? `${h12}${suffix}` : `${h12}:${String(m).padStart(2, "0")}${suffix}`;
+}
+
+export function getCurrentScheduleStatus(now: Date = new Date()): {
+  isOpen: boolean;
+  headline: string;
+} {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: SALON_CONFIG.timezone,
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(now);
+
+  const weekdayStr = parts.find((p) => p.type === "weekday")?.value ?? "Mon";
+  const hourStr = parts.find((p) => p.type === "hour")?.value ?? "10";
+  const minuteStr = parts.find((p) => p.type === "minute")?.value ?? "00";
+  const dayOfWeek = WEEKDAY_MAP[weekdayStr] ?? 1;
+  const currentHHMM = `${hourStr === "24" ? "00" : hourStr}:${minuteStr}`;
+
+  const todayEntry = SALON_CONFIG.weeklyHours.find((h) => h.dayOfWeek === dayOfWeek);
+  if (
+    todayEntry?.openTime &&
+    todayEntry?.closeTime &&
+    currentHHMM >= todayEntry.openTime &&
+    currentHHMM < todayEntry.closeTime
+  ) {
+    return {
+      isOpen: true,
+      headline: `Open now · Closes ${formatTime12h(todayEntry.closeTime)}`,
+    };
+  }
+
+  // Before opening today?
+  if (todayEntry?.openTime && currentHHMM < todayEntry.openTime) {
+    return {
+      isOpen: false,
+      headline: `Closed · Opens ${formatTime12h(todayEntry.openTime)}`,
+    };
+  }
+
+  // Find next open day
+  for (let offset = 1; offset <= 7; offset++) {
+    const nextDay = (dayOfWeek + offset) % 7;
+    const entry = SALON_CONFIG.weeklyHours.find((h) => h.dayOfWeek === nextDay);
+    if (entry?.openTime) {
+      const shortDay = entry.day.slice(0, 3);
+      return {
+        isOpen: false,
+        headline: `Closed · Opens ${shortDay} ${formatTime12h(entry.openTime)}`,
+      };
+    }
+  }
+
+  return { isOpen: false, headline: "Closed" };
+}

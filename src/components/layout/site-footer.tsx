@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Phone, Mail, Clock } from "lucide-react";
+import { Phone, Mail, Clock, MapPin } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { SALON_CONFIG } from "@/lib/config/salon";
 import type { PublicStoreStatus } from "@/lib/data/demo-seed";
@@ -16,6 +16,17 @@ export function SiteFooter({ status }: { status: PublicStoreStatus }) {
             <div className="space-y-3 pt-1">
               <h2 className="text-sm font-semibold text-text">Get in touch</h2>
               <ul className="space-y-2.5 text-sm text-text-muted">
+                <li className="flex items-start gap-2.5">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-text" aria-hidden="true" />
+                  <a
+                    href={SALON_CONFIG.googleMapsUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:text-text transition-colors"
+                  >
+                    {SALON_CONFIG.address.full}
+                  </a>
+                </li>
                 <li className="flex items-center gap-2.5">
                   <Phone className="h-4 w-4 shrink-0 text-text" aria-hidden="true" />
                   <a href={SALON_CONFIG.phone.href} className="hover:text-text transition-colors">
@@ -153,11 +164,6 @@ export function SiteFooter({ status }: { status: PublicStoreStatus }) {
                     My account
                   </Link>
                 </li>
-                <li>
-                  <Link href="/admin" className="hover:text-text transition-colors">
-                    Admin panel
-                  </Link>
-                </li>
               </ul>
             </div>
 
@@ -175,7 +181,7 @@ export function SiteFooter({ status }: { status: PublicStoreStatus }) {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/faq" className="hover:text-text transition-colors">
+                  <Link href="/cancellation-policy" className="hover:text-text transition-colors">
                     Cancellation Policy
                   </Link>
                 </li>

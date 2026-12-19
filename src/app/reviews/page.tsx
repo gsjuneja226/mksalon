@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Star } from "lucide-react";
+import { Star, ArrowUpRight } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { SALON_CONFIG } from "@/lib/config/salon";
 import { getPublicReviews } from "@/lib/db/public-data";
 import { cn } from "@/lib/utils";
 
@@ -28,9 +29,20 @@ export default async function ReviewsPage() {
             Reflections from guests who visit us for brows, lashes, and skin care.
           </p>
         </div>
-        <Link href="/book" className={cn(buttonVariants({ variant: "primary", size: "md" }))}>
-          Book your visit
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <a
+            href={SALON_CONFIG.googleReviewsUrl}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(buttonVariants({ variant: "secondary", size: "md" }))}
+          >
+            <span>Leave a Google review</span>
+            <ArrowUpRight className="ml-1.5 h-4 w-4" aria-hidden="true" />
+          </a>
+          <Link href="/book" className={cn(buttonVariants({ variant: "primary", size: "md" }))}>
+            Book your visit
+          </Link>
+        </div>
       </header>
 
       <div className="grid gap-6 md:grid-cols-3">

@@ -8,27 +8,27 @@ import { cn } from "@/lib/utils";
 const SLIDES = [
   {
     id: "slide-1",
-    image: "/images/salon/brows-1.jpg",
-    title: "Brows & Threading",
+    image: "/images/salon/brows-3.jpg",
+    title: "Brows, Lashes & Facials",
     ctaHref: "/book",
   },
   {
     id: "slide-2",
-    image: "/images/salon/lashes-1.jpg",
-    title: "Lashes & Lifts",
-    ctaHref: "/services#lashes",
+    image: "/images/salon/pmu-1.jpg",
+    title: "Permanent Makeup & Lip Blush",
+    ctaHref: "/services#permanent-makeup",
   },
   {
     id: "slide-3",
-    image: "/images/salon/facial-1.jpg",
-    title: "Facials & Skin",
-    ctaHref: "/services#facials",
+    image: "/images/salon/headspa-1.jpg",
+    title: "Japanese Head Spa & Massages",
+    ctaHref: "/services#massages",
   },
   {
     id: "slide-4",
-    image: "/images/salon/studio-1.jpg",
-    title: "Pickerington, OH",
-    ctaHref: "/book",
+    image: "/images/salon/facial-2.jpg",
+    title: "Hydra-Facials & Skin Care",
+    ctaHref: "/services#facials",
   },
 ];
 
