@@ -310,35 +310,42 @@ async function main() {
   });
 
   if (!existingBooking) {
-    const tomorrow = new Date();
-    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-    tomorrow.setUTCHours(15, 0, 0, 0); // 10:00 AM EST / 11:00 AM EDT
-    const endTime = new Date(tomorrow.getTime() + 45 * 60 * 1000);
+    const firstStaff = await prisma.staff.findFirst({ orderBy: { sortOrder: "asc" } });
+    const firstService = await prisma.service.findFirst({ orderBy: { sortOrder: "asc" } });
 
-    await prisma.booking.create({
-      data: {
-        reference: "MK-2026-1001",
-        customerId: demoCustomer.id,
-        staffId: "staff-maya",
-        status: BookingStatus.CONFIRMED,
-        source: BookingSource.ONLINE,
-        startTime: tomorrow,
-        endTime,
-        totalDurationMinutes: 45,
-        totalPriceCents: 7500,
-        notes: "Demo seeded appointment",
-        items: {
-          create: {
-            serviceId: "srv-brow-lamination",
-            staffId: "staff-maya",
-            serviceNameSnapshot: "Brow Lamination",
-            durationMinutesSnapshot: 45,
-            bufferMinutesSnapshot: 10,
-            priceCentsSnapshot: 7500,
+    if (firstStaff && firstService) {
+      const tomorrow = new Date();
+      tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+      tomorrow.setUTCHours(15, 0, 0, 0); // 10:00 AM EST / 11:00 AM EDT
+      const endTime = new Date(
+        tomorrow.getTime() + firstService.durationMinutes * 60 * 1000
+      );
+
+      await prisma.booking.create({
+        data: {
+          reference: "MK-2026-1001",
+          customerId: demoCustomer.id,
+          staffId: firstStaff.id,
+          status: BookingStatus.PENDING_APPROVAL,
+          source: BookingSource.ONLINE,
+          startTime: tomorrow,
+          endTime,
+          totalDurationMinutes: firstService.durationMinutes,
+          totalPriceCents: firstService.priceCents,
+          notes: "Demo seeded appointment",
+          items: {
+            create: {
+              serviceId: firstService.id,
+              staffId: firstStaff.id,
+              serviceNameSnapshot: firstService.name,
+              durationMinutesSnapshot: firstService.durationMinutes,
+              bufferMinutesSnapshot: firstService.bufferMinutes,
+              priceCentsSnapshot: firstService.priceCents,
+            },
           },
         },
-      },
-    });
+      });
+    }
   }
 
   console.log("Seed complete.");
