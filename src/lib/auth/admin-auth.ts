@@ -1,9 +1,16 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
+import { auth as clerkAuth, currentUser } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { authConfig } from "./auth.config";
+
+export const ALLOWED_OWNER_EMAIL = (
+  process.env.ADMIN_ALLOWED_EMAIL || "mkthreadings@gmail.com"
+)
+  .trim()
+  .toLowerCase();
 
 const loginSchema = z.object({
   email: z.string().trim().email(),
@@ -46,24 +53,36 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
 });
 
-export async function requireAdminSession() {
-  const session = await auth().catch(() => null);
-  if (session?.user) {
-    return session.user as {
-      id: string;
-      email: string;
-      name: string;
-      role: "OWNER" | "STAFF";
-      staffId: string | null;
-    };
-  }
+export async function requireAdminSession(): Promise<{
+  id: string;
+  email: string;
+  name: string;
+  role: "OWNER" | "STAFF";
+  staffId: string | null;
+} | null> {
+  try {
+    const { userId } = await clerkAuth();
+    if (!userId) return null;
 
-  // Open admin access enabled (authentication temporarily disabled)
-  return {
-    id: "dev-owner",
-    email: "owner@mksalonandspa.com",
-    name: "Mikky (Owner)",
-    role: "OWNER" as const,
-    staffId: null,
-  };
+    const user = await currentUser();
+    if (!user) return null;
+
+    const verifiedEmails = user.emailAddresses
+      .filter((e) => e.verification?.status === "verified")
+      .map((e) => e.emailAddress.trim().toLowerCase());
+
+    if (!verifiedEmails.includes(ALLOWED_OWNER_EMAIL)) {
+      return null;
+    }
+
+    return {
+      id: user.id,
+      email: ALLOWED_OWNER_EMAIL,
+      name: user.fullName || "Mikky Kaur (Owner)",
+      role: "OWNER" as const,
+      staffId: null,
+    };
+  } catch {
+    return null;
+  }
 }

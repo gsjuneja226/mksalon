@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { SignOutButton } from "@clerk/nextjs";
 import {
   LayoutDashboard,
   Calendar,
@@ -12,6 +13,7 @@ import {
   Users,
   MessageSquare,
   Settings,
+  LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/brand/logo";
@@ -71,7 +73,16 @@ export function AdminShell({
           })}
         </nav>
 
-        <div className="mt-8 hidden border-t border-border pt-4 lg:block">
+        <div className="mt-8 hidden border-t border-border pt-4 lg:flex lg:flex-col lg:gap-2">
+          <SignOutButton redirectUrl="/">
+            <button
+              type="button"
+              className="inline-flex items-center gap-2 text-xs font-medium text-brand hover:underline cursor-pointer text-left"
+            >
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Sign out (Owner)</span>
+            </button>
+          </SignOutButton>
           <Link
             href="/"
             className="text-xs font-medium text-text-muted hover:text-text"
