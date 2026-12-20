@@ -5,13 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
-  Calendar,
   ClipboardList,
-  Clock,
-  Scissors,
-  Users,
-  MessageSquare,
-  Settings,
   LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -19,13 +13,7 @@ import { Logo } from "@/components/brand/logo";
 
 const ADMIN_NAV = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, ownerOnly: false },
-  { href: "/admin/calendar", label: "Calendar", icon: Calendar, ownerOnly: false },
-  { href: "/admin/appointments", label: "Appointments", icon: ClipboardList, ownerOnly: false },
-  { href: "/admin/availability", label: "Availability & Blocks", icon: Clock, ownerOnly: true },
-  { href: "/admin/catalog", label: "Services & Staff", icon: Scissors, ownerOnly: true },
-  { href: "/admin/customers", label: "Customers CRM", icon: Users, ownerOnly: true },
-  { href: "/admin/content", label: "Gallery & Content", icon: MessageSquare, ownerOnly: true },
-  { href: "/admin/settings", label: "Settings & Logs", icon: Settings, ownerOnly: true },
+  { href: "/admin/appointments", label: "Manage Appointments", icon: ClipboardList, ownerOnly: false },
 ];
 
 export function AdminShell({
