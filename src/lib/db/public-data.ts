@@ -49,15 +49,47 @@ export async function getPublicStoreStatus(): Promise<PublicStoreStatus> {
     }
 
     const mode = record.mode;
+    const occupied = Math.max(0, Math.min(4, record.occupiedSlots ?? 0));
     if (mode === "OPEN") {
       const schedule = getCurrentScheduleStatus();
+      if (!schedule.isOpen) {
+        return {
+          mode: "CLOSED_NOW",
+          headline: schedule.headline,
+          detail: record.message,
+          waitMinutes: record.waitMinutes,
+          occupiedSlots: occupied,
+          totalSlots: 4,
+          reopensAtLabel: null,
+          bookingEnabledToday: false,
+          bookingEnabledFuture: true,
+        };
+      }
+      if (occupied >= 4) {
+        return {
+          mode: "FULL",
+          headline: "All 4 stations full right now",
+          detail: record.message,
+          waitMinutes: record.waitMinutes,
+          occupiedSlots: occupied,
+          totalSlots: 4,
+          reopensAtLabel: null,
+          bookingEnabledToday: false,
+          bookingEnabledFuture: true,
+        };
+      }
       return {
-        mode: schedule.isOpen ? "OPEN" : "CLOSED_NOW",
-        headline: schedule.headline,
+        mode: "OPEN",
+        headline:
+          occupied > 0
+            ? `Open now · ${4 - occupied} of 4 spots open`
+            : schedule.headline,
         detail: record.message,
         waitMinutes: record.waitMinutes,
+        occupiedSlots: occupied,
+        totalSlots: 4,
         reopensAtLabel: null,
-        bookingEnabledToday: schedule.isOpen,
+        bookingEnabledToday: true,
         bookingEnabledFuture: true,
       };
     }

@@ -22,7 +22,7 @@ export default async function AdminDashboardPage() {
   const staffScope =
     admin?.role === "STAFF" && admin.staffId ? { staffId: admin.staffId } : {};
 
-  let storeStatus: { mode: "OPEN" | "BUSY" | "FULL" | "BOOKING_PAUSED" | "CLOSED_NOW" | "CLOSED_TODAY" | "CLOSED_RANGE"; message: string | null; waitMinutes: number | null } | null = null;
+  let storeStatus: { mode: "OPEN" | "BUSY" | "FULL" | "BOOKING_PAUSED" | "CLOSED_NOW" | "CLOSED_TODAY" | "CLOSED_RANGE"; occupiedSlots?: number; message: string | null; waitMinutes: number | null } | null = null;
   let todayBookings: {
     id: string;
     status: string;
@@ -112,6 +112,7 @@ export default async function AdminDashboardPage() {
           initialMode={storeStatus?.mode || "OPEN"}
           initialMessage={storeStatus?.message || null}
           initialWaitMinutes={storeStatus?.waitMinutes || null}
+          initialOccupiedSlots={storeStatus?.occupiedSlots ?? 0}
         />
       )}
 

@@ -48,6 +48,14 @@ function getTodayDateStr(): string {
   return `${y}-${m}-${d}`;
 }
 
+function getTomorrowDateStr(): string {
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const y = tomorrow.getFullYear();
+  const m = String(tomorrow.getMonth() + 1).padStart(2, "0");
+  const d = String(tomorrow.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 export function BookingWizard({
   services,
   storeStatus,
@@ -554,9 +562,13 @@ export function BookingWizard({
                 id="booking-date"
                 type="date"
                 min={getTodayDateStr()}
+                max={getTomorrowDateStr()}
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
               />
+              <p className="text-[11px] text-text-muted">
+                Bookings open for the next 24 hours only (closed Sundays).
+              </p>
             </div>
 
             {loadingSlots ? (
@@ -764,8 +776,20 @@ export function BookingWizard({
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <Badge variant={confirmation.status === "CONFIRMED" ? "success" : "warning"}>
-                {confirmation.status === "CONFIRMED" ? "Confirmed" : "Awaiting approval"}
+              <Badge
+                variant={
+                  confirmation.status === "CONFIRMED"
+                    ? "success"
+                    : confirmation.status === "DECLINED"
+                      ? "danger"
+                      : "warning"
+                }
+              >
+                {confirmation.status === "CONFIRMED"
+                  ? "Booked"
+                  : confirmation.status === "DECLINED"
+                    ? "Request Rejected"
+                    : "Pending Salon Approval"}
               </Badge>
               <p className="mt-1 text-xs font-mono text-text-muted">
                 Reference: {confirmation.reference}
@@ -773,11 +797,18 @@ export function BookingWizard({
             </div>
           </div>
 
-          <h1 className="font-display text-4xl font-medium text-brand">
+          <h1 className="font-display text-3xl font-medium text-brand sm:text-4xl">
             {confirmation.status === "CONFIRMED"
-              ? "We look forward to seeing you!"
-              : "Your request has been received."}
+              ? "You're booked! We look forward to seeing you."
+              : confirmation.status === "DECLINED"
+                ? "Request rejected"
+                : "Booking request sent — awaiting salon approval."}
           </h1>
+          {confirmation.status === "PENDING_APPROVAL" && (
+            <p className="text-sm text-text-muted">
+              Once the salon approves your request, your status will update to <strong>Booked</strong> in My Account and by email.
+            </p>
+          )}
 
           <div className="rounded-2xl bg-surface-soft p-5 text-sm space-y-2">
             <p className="font-medium text-brand">

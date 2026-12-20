@@ -142,8 +142,8 @@ export async function getDayAvailabilityFromDb(params: {
       endAt: t.endAt,
     })),
     capacity: {
-      maxConcurrentStore: capacityRule?.maxConcurrentStore ?? 3,
-      maxConcurrentPerSlot: capacityRule?.maxConcurrentPerSlot ?? 3,
+      maxConcurrentStore: capacityRule?.maxConcurrentStore ?? 4,
+      maxConcurrentPerSlot: capacityRule?.maxConcurrentPerSlot ?? 4,
       maxBookingsPerDay: capacityRule?.maxBookingsPerDay ?? 24,
       maxPerStaffPerDay: capacityRule?.maxPerStaffPerDay ?? 10,
     },
@@ -154,7 +154,8 @@ export async function getDayAvailabilityFromDb(params: {
       openUntilDateStr: bookingWindow?.openUntilDate
         ? bookingWindow.openUntilDate.toISOString().slice(0, 10)
         : null,
-      rollingMaxAdvanceDays: bookingWindow?.rollingMaxAdvanceDays ?? 60,
+      rollingMaxAdvanceDays: bookingWindow?.rollingMaxAdvanceDays ?? 1,
+      maxAdvanceHours: Number(settingMap.get("maxAdvanceHours") || "24"),
     },
     existingBookings: existingBookings.map((b) => ({
       id: b.id,
@@ -170,6 +171,11 @@ export async function getDayAvailabilityFromDb(params: {
       minNoticeHours: Number(settingMap.get("minNoticeHours") || "2"),
       sameDayCutoffMinutes: Number(settingMap.get("sameDayCutoffMinutes") || "60"),
     },
+    occupiedSlots:
+      storeStatus && (!storeStatus.autoRevertAt || storeStatus.autoRevertAt > new Date())
+        ? storeStatus.occupiedSlots
+        : 0,
+    blockSundays: true,
     storeStatusMode:
       storeStatus && (!storeStatus.autoRevertAt || storeStatus.autoRevertAt > new Date())
         ? storeStatus.mode

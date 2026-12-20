@@ -373,8 +373,8 @@ model BlockedPeriod {
 model CapacityRule {
   id                   String   @id @default(cuid())
   name                 String   @default("Default Salon Capacity")
-  maxConcurrentStore   Int      @default(3) // Total stations/chairs
-  maxConcurrentPerSlot Int      @default(3)
+  maxConcurrentStore   Int      @default(4) // Total stations/chairs
+  maxConcurrentPerSlot Int      @default(4)
   maxBookingsPerDay    Int      @default(24)
   maxPerStaffPerDay    Int      @default(10)
   active               Boolean  @default(true)
@@ -385,21 +385,22 @@ model BookingWindow {
   id                    String    @id @default(cuid())
   openFromDate          DateTime? @db.Date
   openUntilDate         DateTime? @db.Date
-  rollingMaxAdvanceDays Int       @default(60)
+  rollingMaxAdvanceDays Int       @default(1)
   releaseScheduleNote   String?
   active                Boolean   @default(true)
   updatedAt             DateTime  @updatedAt
 }
 
 model StoreStatus {
-  id           String          @id @default(cuid())
-  mode         StoreStatusMode @default(OPEN)
-  message      String?
-  waitMinutes  Int?
-  autoRevertAt DateTime?
-  reopensAt    DateTime?
-  setByUserId  String?
-  updatedAt    DateTime        @updatedAt
+  id            String          @id @default(cuid())
+  mode          StoreStatusMode @default(OPEN)
+  occupiedSlots Int             @default(0) // 0..4 live stations currently occupied
+  message       String?
+  waitMinutes   Int?
+  autoRevertAt  DateTime?
+  reopensAt     DateTime?
+  setByUserId   String?
+  updatedAt     DateTime        @updatedAt
 
   setBy User? @relation(fields: [setByUserId], references: [id], onDelete: SetNull)
 }
@@ -413,7 +414,7 @@ model Booking {
   reference            String        @unique
   customerId           String
   staffId              String?
-  status               BookingStatus @default(CONFIRMED)
+  status               BookingStatus @default(PENDING_APPROVAL)
   source               BookingSource @default(ONLINE)
   startTime            DateTime
   endTime              DateTime

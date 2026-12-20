@@ -71,6 +71,27 @@ const DEMO_ACCOUNT_DATA: AccountData = {
   ],
 };
 
+function getBookingStatusDisplay(status: string): {
+  label: string;
+  variant: "success" | "warning" | "danger" | "default";
+} {
+  switch (status) {
+    case "CONFIRMED":
+      return { label: "Booked", variant: "success" };
+    case "PENDING_APPROVAL":
+      return { label: "Pending Approval", variant: "warning" };
+    case "DECLINED":
+      return { label: "Request Rejected", variant: "danger" };
+    case "COMPLETED":
+      return { label: "Completed", variant: "default" };
+    case "CANCELLED_BY_CUSTOMER":
+    case "CANCELLED_BY_ADMIN":
+      return { label: "Cancelled", variant: "default" };
+    default:
+      return { label: status.replace(/_/g, " "), variant: "default" };
+  }
+}
+
 export function AccountDashboard({ initialData }: { initialData: AccountData | null }) {
   const router = useRouter();
   const [data, setData] = React.useState<AccountData | null>(initialData);
@@ -174,9 +195,10 @@ export function AccountDashboard({ initialData }: { initialData: AccountData | n
                 <div className="space-y-1">
                   <div className="flex items-center gap-2.5">
                     <span className="text-xs font-mono text-text-muted">{b.reference}</span>
-                    <Badge variant={b.status === "CONFIRMED" ? "success" : "warning"}>
-                      {b.status.replace(/_/g, " ")}
-                    </Badge>
+                    {(() => {
+                      const st = getBookingStatusDisplay(b.status);
+                      return <Badge variant={st.variant}>{st.label}</Badge>;
+                    })()}
                   </div>
                   <p className="font-display text-xl font-medium text-text sm:text-2xl">
                     {b.items.map((i) => i.serviceNameSnapshot).join(" + ")}
@@ -229,7 +251,10 @@ export function AccountDashboard({ initialData }: { initialData: AccountData | n
                     · {b.reference}
                   </p>
                 </div>
-                <Badge variant="default">{b.status.replace(/_/g, " ")}</Badge>
+                {(() => {
+                  const st = getBookingStatusDisplay(b.status);
+                  return <Badge variant={st.variant}>{st.label}</Badge>;
+                })()}
               </Card>
             ))}
           </div>

@@ -183,4 +183,51 @@ describe("computeDayAvailability", () => {
     expect(res.available).toBe(true);
     expect(res.slots[0]?.label).toBe("11:00 AM");
   });
+
+  it("blocks Sundays when blockSundays is enabled", () => {
+    const res = computeDayAvailability(
+      baseInput({
+        dateStr: "2026-12-20", // Sunday
+        now: fromZonedTime("2026-12-19T10:00:00", TZ),
+        blockSundays: true,
+      })
+    );
+    expect(res.available).toBe(false);
+    expect(res.disabledReason).toBe("Closed on Sundays");
+  });
+
+  it("enforces 24-hour rolling booking window", () => {
+    const res = computeDayAvailability(
+      baseInput({
+        dateStr: "2026-12-21",
+        now: fromZonedTime("2026-12-20T10:30:00", TZ),
+        bookingWindow: {
+          openFromDateStr: null,
+          openUntilDateStr: null,
+          rollingMaxAdvanceDays: 1,
+          maxAdvanceHours: 24,
+        },
+      })
+    );
+    expect(res.available).toBe(true);
+    // 11:00 AM and 11:30 AM are beyond 24h from 10:30 AM Dec 20
+    expect(res.slots.map((s) => s.label)).toEqual(["10:00 AM", "10:30 AM"]);
+  });
+
+  it("reduces available capacity by occupiedSlots on today", () => {
+    const res = computeDayAvailability(
+      baseInput({
+        dateStr: "2026-12-21",
+        now: fromZonedTime("2026-12-21T07:00:00", TZ),
+        occupiedSlots: 4,
+        capacity: {
+          maxConcurrentStore: 4,
+          maxConcurrentPerSlot: 4,
+          maxBookingsPerDay: 24,
+          maxPerStaffPerDay: 10,
+        },
+      })
+    );
+    expect(res.slots).toEqual([]);
+  });
 });

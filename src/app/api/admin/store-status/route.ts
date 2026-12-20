@@ -11,6 +11,7 @@ import { buildBookingEmailHtml, sendLoggedEmail } from "@/lib/email/notification
 
 const updateStatusSchema = z.object({
   mode: z.nativeEnum(StoreStatusMode),
+  occupiedSlots: z.number().int().min(0).max(4).optional(),
   message: z.string().max(240).optional().nullable(),
   waitMinutes: z.number().int().min(0).max(240).optional().nullable(),
   autoRevertMinutes: z.number().int().min(5).max(1440).optional().nullable(),
@@ -109,6 +110,7 @@ export async function POST(req: NextRequest) {
   const created = await prisma.storeStatus.create({
     data: {
       mode: parsed.data.mode,
+      occupiedSlots: parsed.data.occupiedSlots ?? prev?.occupiedSlots ?? 0,
       message: parsed.data.message || null,
       waitMinutes: parsed.data.waitMinutes ?? null,
       autoRevertAt,

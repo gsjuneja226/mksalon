@@ -23,18 +23,23 @@ export function StoreStatusControl({
   initialMode,
   initialMessage,
   initialWaitMinutes,
+  initialOccupiedSlots = 0,
 }: {
   initialMode: StoreStatusMode;
   initialMessage: string | null;
   initialWaitMinutes: number | null;
+  initialOccupiedSlots?: number;
 }) {
   const router = useRouter();
   const [mode, setMode] = React.useState<StoreStatusMode>(initialMode);
+  const [occupiedSlots, setOccupiedSlots] = React.useState<number>(initialOccupiedSlots);
   const [message, setMessage] = React.useState(initialMessage || "");
   const [waitMinutes, setWaitMinutes] = React.useState(
     initialWaitMinutes ? String(initialWaitMinutes) : "30"
   );
   const [autoRevertMinutes, setAutoRevertMinutes] = React.useState("");
+  const [holidayDate, setHolidayDate] = React.useState(() => new Date().toISOString().slice(0, 10));
+  const [holidayName, setHolidayName] = React.useState("Closed for Holiday");
   const [saving, setSaving] = React.useState(false);
   const [feedback, setFeedback] = React.useState("");
   const [conflicts, setConflicts] = React.useState<
@@ -43,15 +48,18 @@ export function StoreStatusControl({
 
   async function applyStatus(
     targetMode: StoreStatusMode,
-    conflictAction?: "KEEP" | "CANCEL_NOTIFY"
+    conflictAction?: "KEEP" | "CANCEL_NOTIFY",
+    nextOccupied?: number
   ) {
     setSaving(true);
     setFeedback("");
+    const slotsToSave = nextOccupied ?? occupiedSlots;
     const res = await fetch("/api/admin/store-status", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         mode: targetMode,
+        occupiedSlots: slotsToSave,
         message: message.trim() || null,
         waitMinutes:
           targetMode === "BUSY" || targetMode === "FULL"
@@ -79,27 +87,136 @@ export function StoreStatusControl({
     }
 
     setMode(targetMode);
+    if (nextOccupied !== undefined) {
+      setOccupiedSlots(nextOccupied);
+    }
     if (!conflictAction && data.affectedBookings && data.affectedBookings.length > 0) {
       setConflicts(data.affectedBookings);
     } else {
       setConflicts([]);
     }
-    setFeedback(`Store status updated to ${targetMode.replace(/_/g, " ")}.`);
+    setFeedback(
+      nextOccupied !== undefined
+        ? `Live stations updated: ${nextOccupied} full · ${4 - nextOccupied} empty.`
+        : `Store status updated to ${targetMode.replace(/_/g, " ")}.`
+    );
     router.refresh();
   }
+
+  async function handleDeclareHoliday() {
+    if (!holidayDate) return;
+    setSaving(true);
+    setFeedback("");
+    const res = await fetch("/api/admin/availability", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "DECLARE_HOLIDAY",
+        dateStr: holidayDate,
+        name: holidayName.trim() || "Closed for Holiday",
+      }),
+    });
+    setSaving(false);
+    if (!res.ok) {
+      setFeedback("Could not declare holiday.");
+      return;
+    }
+    setFeedback(`Holiday declared for ${holidayDate} (${holidayName.trim() || "Closed"}).`);
+    router.refresh();
+  }
+
+  const isBookingPaused = mode === "BOOKING_PAUSED";
 
   return (
     <Card tone="white" className="p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl font-medium text-brand">
-            Live store status control
+            Live studio &amp; station control
           </h2>
           <p className="text-xs text-text-muted">
-            Updates the hero chip, top banner, /book page, and footer immediately.
+            4 total chairs · Updates /book and live status across the site immediately.
           </p>
         </div>
-        {feedback && <span className="text-xs font-medium text-success">{feedback}</span>}
+        <div className="flex flex-wrap items-center gap-2">
+          {feedback && <span className="text-xs font-medium text-success">{feedback}</span>}
+          <Button
+            type="button"
+            size="sm"
+            variant={isBookingPaused ? "primary" : "destructive"}
+            disabled={saving}
+            onClick={() => applyStatus(isBookingPaused ? "OPEN" : "BOOKING_PAUSED")}
+          >
+            {isBookingPaused ? "Resume online bookings" : "Stop new bookings"}
+          </Button>
+        </div>
+      </div>
+
+      {/* Live 4-station occupancy bar */}
+      <div className="rounded-2xl border border-border bg-surface-soft p-4 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-brand">
+            Live stations (4 total): {occupiedSlots} Full · {4 - occupiedSlots} Empty
+          </p>
+          <span className="text-[11px] text-text-muted">
+            Tap how many stations are currently occupied
+          </span>
+        </div>
+        <div className="grid grid-cols-5 gap-2">
+          {[0, 1, 2, 3, 4].map((count) => (
+            <button
+              key={count}
+              type="button"
+              disabled={saving}
+              onClick={() => applyStatus(count === 4 ? "FULL" : "OPEN", undefined, count)}
+              className={cn(
+                "rounded-xl border px-2 py-2 text-center text-xs font-medium transition-colors cursor-pointer",
+                occupiedSlots === count
+                  ? "border-brand bg-brand text-white"
+                  : "border-border bg-white text-text hover:bg-blush/50"
+              )}
+            >
+              {count} Full
+              <span className="block text-[10px] opacity-80">{4 - count} Empty</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* One-tap Declare Holiday */}
+      <div className="rounded-2xl border border-border bg-surface-soft p-4">
+        <p className="text-xs font-semibold text-brand mb-2.5">Declare Holiday</p>
+        <div className="flex flex-wrap items-end gap-2.5">
+          <div className="space-y-1">
+            <Label htmlFor="holiday-date" className="text-xs">Date</Label>
+            <Input
+              id="holiday-date"
+              type="date"
+              value={holidayDate}
+              onChange={(e) => setHolidayDate(e.target.value)}
+              className="h-9"
+            />
+          </div>
+          <div className="flex-1 min-w-[160px] space-y-1">
+            <Label htmlFor="holiday-name" className="text-xs">Holiday label</Label>
+            <Input
+              id="holiday-name"
+              value={holidayName}
+              onChange={(e) => setHolidayName(e.target.value)}
+              placeholder="Closed for Holiday"
+              className="h-9"
+            />
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={saving || !holidayDate}
+            onClick={handleDeclareHoliday}
+          >
+            Declare Holiday
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2">

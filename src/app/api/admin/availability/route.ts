@@ -43,6 +43,11 @@ const actionSchema = z.discriminatedUnion("action", [
     openUntilDateStr: z.string().nullable().optional(),
     rollingMaxAdvanceDays: z.number().int().min(1).max(365),
   }),
+  z.object({
+    action: z.literal("DECLARE_HOLIDAY"),
+    dateStr: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    name: z.string().min(2).max(120).default("Closed for Holiday"),
+  }),
 ]);
 
 export async function POST(req: NextRequest) {
@@ -163,6 +168,27 @@ export async function POST(req: NextRequest) {
           },
         });
     return NextResponse.json({ ok: true, window: win });
+  }
+
+  if (data.action === "DECLARE_HOLIDAY") {
+    const date = new Date(`${data.dateStr}T00:00:00.000Z`);
+    const existing = await prisma.holiday.findFirst({ where: { date } });
+    const holiday = existing
+      ? await prisma.holiday.update({
+          where: { id: existing.id },
+          data: { name: data.name, isClosed: true, openTime: null, closeTime: null },
+        })
+      : await prisma.holiday.create({
+          data: { date, name: data.name, isClosed: true },
+        });
+    await recordAuditLog({
+      actorUserId: admin.id,
+      action: "DECLARE_HOLIDAY",
+      entityType: "Holiday",
+      entityId: holiday.id,
+      after: { dateStr: data.dateStr, name: data.name },
+    });
+    return NextResponse.json({ ok: true, holiday });
   }
 
   return NextResponse.json({ error: "Unsupported action" }, { status: 400 });

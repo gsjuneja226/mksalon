@@ -67,6 +67,7 @@ export interface EngineBookingWindow {
   openFromDateStr: string | null;
   openUntilDateStr: string | null;
   rollingMaxAdvanceDays: number;
+  maxAdvanceHours?: number | null;
 }
 
 export interface EngineServiceInput {
@@ -117,6 +118,8 @@ export interface AvailabilityInput {
   bookingWindow: EngineBookingWindow;
   existingBookings: EngineExistingBooking[];
   policy: AvailabilityPolicy;
+  occupiedSlots?: number;
+  blockSundays?: boolean;
   storeStatusMode:
     | "OPEN"
     | "BUSY"
@@ -247,6 +250,18 @@ export function computeDayAvailability(input: AvailabilityInput): DayAvailabilit
       slots: [],
     };
   }
+  const maxAdvanceHours = input.bookingWindow.maxAdvanceHours ?? null;
+  const maxAllowedTime = maxAdvanceHours
+    ? new Date(now.getTime() + maxAdvanceHours * 60 * 60 * 1000)
+    : null;
+  if (maxAdvanceHours && dateStr > addDaysToDateStr(todayStr, 1)) {
+    return {
+      dateStr,
+      available: false,
+      disabledReason: "Bookings open within the next 24 hours only",
+      slots: [],
+    };
+  }
   if (input.bookingWindow.openFromDateStr && dateStr < input.bookingWindow.openFromDateStr) {
     return {
       dateStr,
@@ -265,6 +280,15 @@ export function computeDayAvailability(input: AvailabilityInput): DayAvailabilit
   }
 
   const dayOfWeek = getDayOfWeekFromDateStr(dateStr);
+
+  if (input.blockSundays && dayOfWeek === 0) {
+    return {
+      dateStr,
+      available: false,
+      disabledReason: "Closed on Sundays",
+      slots: [],
+    };
+  }
 
   // Per-service window & allowed days check
   for (const srv of services) {
@@ -373,6 +397,7 @@ export function computeDayAvailability(input: AvailabilityInput): DayAvailabilit
     );
 
     if (slotStart < earliestAllowed) continue;
+    if (maxAllowedTime && slotStart > maxAllowedTime) continue;
     if (sameDayCutoffDate && slotStart > sameDayCutoffDate) continue;
 
     // Check store-level blocks & capacity overrides
@@ -380,6 +405,9 @@ export function computeDayAvailability(input: AvailabilityInput): DayAvailabilit
       input.capacity.maxConcurrentStore,
       input.capacity.maxConcurrentPerSlot
     );
+    if (dateStr === todayStr && (input.occupiedSlots ?? 0) > 0) {
+      effectiveStoreCap = Math.max(0, effectiveStoreCap - (input.occupiedSlots ?? 0));
+    }
     let storeBlocked = false;
 
     for (const block of input.blockedPeriods) {

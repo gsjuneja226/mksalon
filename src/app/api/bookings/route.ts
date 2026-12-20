@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
     const maxStrikes = Number(settingMap.get("maxNoShowStrikes") || "3");
     const maxActive = Number(settingMap.get("maxActiveBookingsPerCustomer") || "3");
     const maxPerDay = Number(settingMap.get("maxBookingsPerCustomerPerDay") || "2");
-    const globalApprovalMode = settingMap.get("approvalMode") || "AUTO";
+    const globalApprovalMode = settingMap.get("approvalMode") || "MANUAL";
     const pendingExpiryHours = Number(settingMap.get("pendingExpiryHours") || "12");
     const tz = settingMap.get("salonTimezone") || SALON_CONFIG.timezone;
 
@@ -100,10 +100,25 @@ export async function POST(req: NextRequest) {
     }
 
     const startTime = new Date(startTimeIso);
+    const maxAdvanceMs = Number(settingMap.get("maxAdvanceHours") || "24") * 60 * 60 * 1000;
+    if (startTime.getTime() > Date.now() + maxAdvanceMs) {
+      return NextResponse.json(
+        { error: "Bookings are accepted within the next 24 hours only." },
+        { status: 400 }
+      );
+    }
+
     const totalDurationMinutes = services.reduce((s, x) => s + x.durationMinutes, 0);
     const totalPriceCents = services.reduce((s, x) => s + x.priceCents, 0);
     const endTime = new Date(startTime.getTime() + totalDurationMinutes * 60 * 1000);
     const dateStr = formatInTimeZone(startTime, tz, "yyyy-MM-dd");
+    const weekdayNum = Number(formatInTimeZone(startTime, tz, "i")); // 1=Mon .. 7=Sun
+    if (weekdayNum === 7) {
+      return NextResponse.json(
+        { error: "The salon is closed on Sundays." },
+        { status: 400 }
+      );
+    }
 
     // Determine approval mode (per-service override > global)
     const requiresManual =

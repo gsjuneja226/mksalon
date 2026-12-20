@@ -46,7 +46,7 @@ export function StoreStatusChip({
   className?: string;
 }) {
   const isScheduleDriven =
-    status.mode === "OPEN" ||
+    (status.mode === "OPEN" && !(status.occupiedSlots && status.occupiedSlots > 0)) ||
     (status.mode === "CLOSED_NOW" && !status.reopensAtLabel);
 
   const [liveSchedule, setLiveSchedule] = React.useState<{

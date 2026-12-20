@@ -76,6 +76,8 @@ export interface PublicStoreStatus {
   headline: string;
   detail: string | null;
   waitMinutes: number | null;
+  occupiedSlots?: number;
+  totalSlots?: number;
   reopensAtLabel: string | null;
   bookingEnabledToday: boolean;
   bookingEnabledFuture: boolean;
@@ -86,6 +88,8 @@ export const DEMO_STORE_STATUS: PublicStoreStatus = {
   headline: "Open now",
   detail: "Walk-ins welcome · Facials & Makeup by appointment",
   waitMinutes: null,
+  occupiedSlots: 0,
+  totalSlots: 4,
   reopensAtLabel: null,
   bookingEnabledToday: true,
   bookingEnabledFuture: true,
