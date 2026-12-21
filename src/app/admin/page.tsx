@@ -53,6 +53,7 @@ export default async function AdminDashboardPage() {
   const [
     storeStatus,
     todayBookings,
+    completedTodayBookings,
     pendingBookings,
     upcomingBookings,
     weekBookings,
@@ -65,6 +66,16 @@ export default async function AdminDashboardPage() {
       },
       include: { customer: true, staff: true, items: true },
       orderBy: { startTime: "asc" },
+    }),
+    prisma.booking.findMany({
+      where: {
+        status: BookingStatus.COMPLETED,
+        OR: [
+          { startTime: { gte: startOfDayUtc, lte: endOfDayUtc } },
+          { updatedAt: { gte: startOfDayUtc, lte: endOfDayUtc } },
+        ],
+      },
+      select: { id: true, status: true, totalPriceCents: true },
     }),
     prisma.booking.findMany({
       where: { status: BookingStatus.PENDING_APPROVAL },
@@ -83,10 +94,13 @@ export default async function AdminDashboardPage() {
     }),
     prisma.booking.findMany({
       where: {
-        startTime: { gte: sevenDaysStartUtc, lte: endOfDayUtc },
         status: { notIn: [BookingStatus.DECLINED, BookingStatus.EXPIRED] },
+        OR: [
+          { startTime: { gte: sevenDaysStartUtc } },
+          { updatedAt: { gte: sevenDaysStartUtc }, status: BookingStatus.COMPLETED },
+        ],
       },
-      select: { startTime: true, status: true, totalPriceCents: true },
+      select: { id: true, startTime: true, updatedAt: true, status: true, totalPriceCents: true },
     }),
     prisma.booking.count({ where: { status: BookingStatus.NO_SHOW } }),
   ]);
@@ -138,11 +152,22 @@ export default async function AdminDashboardPage() {
     bookings: count,
   }));
 
-  const earningTodayCents = todayBookings
-    .filter(
+  const todayIdsSeen = new Set<string>();
+  const todayConfirmedOrCompleted = [
+    ...todayBookings.filter(
       (b) => b.status === BookingStatus.CONFIRMED || b.status === BookingStatus.COMPLETED
-    )
-    .reduce((sum, b) => sum + b.totalPriceCents, 0);
+    ),
+    ...completedTodayBookings,
+  ].filter((b) => {
+    if (todayIdsSeen.has(b.id)) return false;
+    todayIdsSeen.add(b.id);
+    return true;
+  });
+
+  const earningTodayCents = todayConfirmedOrCompleted.reduce(
+    (sum, b) => sum + b.totalPriceCents,
+    0
+  );
   const earningWeekCents = weekBookings
     .filter(
       (b) => b.status === BookingStatus.CONFIRMED || b.status === BookingStatus.COMPLETED
@@ -152,9 +177,7 @@ export default async function AdminDashboardPage() {
     (b) => b.status === BookingStatus.COMPLETED
   ).length;
 
-  const bookedTodayCount = todayBookings.filter(
-    (b) => b.status === BookingStatus.CONFIRMED || b.status === BookingStatus.COMPLETED
-  ).length;
+  const bookedTodayCount = todayConfirmedOrCompleted.length;
 
   return (
     <div className="space-y-6">
