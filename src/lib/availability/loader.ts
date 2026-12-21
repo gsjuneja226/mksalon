@@ -1,4 +1,4 @@
-import { BookingStatus } from "@prisma/client";
+import { BookingStatus, WalkInStatus } from "@prisma/client";
 import { fromZonedTime } from "date-fns-tz";
 import { prisma } from "@/lib/db/prisma";
 import { SALON_CONFIG } from "@/lib/config/salon";
@@ -32,6 +32,7 @@ export async function getDayAvailabilityFromDb(params: {
     storeStatus,
     settings,
     existingBookings,
+    activeWalkIns,
   ] = await Promise.all([
     prisma.service.findMany({
       where: { id: { in: serviceIds }, active: true },
@@ -70,7 +71,26 @@ export async function getDayAvailabilityFromDb(params: {
       },
       include: { items: true },
     }),
+    prisma.walkInQueueEntry.findMany({
+      where: { status: WalkInStatus.WAITING },
+    }),
   ]);
+
+  const now = new Date();
+  const walkInHolds = activeWalkIns
+    .map((w) => {
+      const startTime = w.createdAt;
+      const endTime = new Date(
+        w.createdAt.getTime() + w.estimatedWaitMinutes * 60 * 1000
+      );
+      return { id: `walkin-${w.id}`, startTime, endTime };
+    })
+    .filter(
+      (w) =>
+        w.endTime > now &&
+        w.startTime < dayEndUtc &&
+        w.endTime > dayStartUtc
+    );
 
   const settingMap = new Map(settings.map((s) => [s.key, s.value]));
 
@@ -160,14 +180,24 @@ export async function getDayAvailabilityFromDb(params: {
       rollingMaxAdvanceDays: bookingWindow?.rollingMaxAdvanceDays ?? 60,
       maxAdvanceHours: null,
     },
-    existingBookings: existingBookings.map((b) => ({
-      id: b.id,
-      staffId: b.staffId,
-      startTime: b.startTime,
-      endTime: b.endTime,
-      serviceIds: b.items.map((i) => i.serviceId),
-      bufferMinutes: b.items.reduce((max, i) => Math.max(max, i.bufferMinutesSnapshot), 0),
-    })),
+    existingBookings: [
+      ...existingBookings.map((b) => ({
+        id: b.id,
+        staffId: b.staffId,
+        startTime: b.startTime,
+        endTime: b.endTime,
+        serviceIds: b.items.map((i) => i.serviceId),
+        bufferMinutes: b.items.reduce((max, i) => Math.max(max, i.bufferMinutesSnapshot), 0),
+      })),
+      ...walkInHolds.map((w) => ({
+        id: w.id,
+        staffId: null,
+        startTime: w.startTime,
+        endTime: w.endTime,
+        serviceIds: [],
+        bufferMinutes: 0,
+      })),
+    ],
     policy: {
       timezone: settingMap.get("salonTimezone") || tz,
       slotIntervalMinutes: Number(settingMap.get("slotIntervalMinutes") || "15"),

@@ -1,3 +1,4 @@
+import { BookingStatus, WalkInStatus } from "@prisma/client";
 import { getCurrentScheduleStatus } from "@/lib/config/salon";
 import { prisma } from "./prisma";
 import {
@@ -49,7 +50,27 @@ export async function getPublicStoreStatus(): Promise<PublicStoreStatus> {
     }
 
     const mode = record.mode;
-    const occupied = Math.max(0, Math.min(4, record.occupiedSlots ?? 0));
+    const now = new Date();
+    const [onlineNowCount, activeWalkIns] = await Promise.all([
+      prisma.booking.count({
+        where: {
+          startTime: { lte: now },
+          endTime: { gt: now },
+          status: { in: [BookingStatus.CONFIRMED, BookingStatus.PENDING_APPROVAL] },
+        },
+      }),
+      prisma.walkInQueueEntry.findMany({
+        where: { status: WalkInStatus.WAITING },
+        select: { createdAt: true, estimatedWaitMinutes: true },
+      }),
+    ]);
+    const walkInsNowCount = activeWalkIns.filter(
+      (w) => w.createdAt.getTime() + w.estimatedWaitMinutes * 60 * 1000 > now.getTime()
+    ).length;
+    const occupied = Math.max(
+      0,
+      Math.min(4, Math.max(record.occupiedSlots ?? 0, onlineNowCount + walkInsNowCount))
+    );
     if (mode === "OPEN") {
       const schedule = getCurrentScheduleStatus();
       if (!schedule.isOpen) {

@@ -19,20 +19,32 @@ const STATUS_OPTIONS: { mode: StoreStatusMode; label: string }[] = [
   { mode: "CLOSED_RANGE", label: "Closed range" },
 ];
 
+export interface ActiveWalkInHold {
+  id: string;
+  customerName: string;
+  estimatedWaitMinutes: number;
+  endsAtIso: string;
+}
+
 export function StoreStatusControl({
   initialMode,
   initialMessage,
   initialWaitMinutes,
   initialOccupiedSlots = 0,
+  onlineInUseNow = 0,
+  initialWalkIns = [],
 }: {
   initialMode: StoreStatusMode;
   initialMessage: string | null;
   initialWaitMinutes: number | null;
   initialOccupiedSlots?: number;
+  onlineInUseNow?: number;
+  initialWalkIns?: ActiveWalkInHold[];
 }) {
   const router = useRouter();
   const [mode, setMode] = React.useState<StoreStatusMode>(initialMode);
   const [occupiedSlots, setOccupiedSlots] = React.useState<number>(initialOccupiedSlots);
+  const [activeWalkIns, setActiveWalkIns] = React.useState<ActiveWalkInHold[]>(initialWalkIns);
   const [message, setMessage] = React.useState(initialMessage || "");
   const [waitMinutes, setWaitMinutes] = React.useState(
     initialWaitMinutes ? String(initialWaitMinutes) : "30"
@@ -125,6 +137,65 @@ export function StoreStatusControl({
     router.refresh();
   }
 
+  async function handleAddTimedWalkIn(minutes: 15 | 30 | 60, label: string) {
+    setSaving(true);
+    setFeedback("");
+    const res = await fetch("/api/admin/walkins", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "ADD",
+        customerName: `Walk-in (${label})`,
+        estimatedWaitMinutes: minutes,
+      }),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      entry?: { id: string; customerName: string; estimatedWaitMinutes: number; createdAt: string };
+    };
+    setSaving(false);
+    if (!res.ok || !data.entry) {
+      setFeedback("Could not add walk-in hold.");
+      return;
+    }
+    const endsAtIso = new Date(
+      new Date(data.entry.createdAt).getTime() + data.entry.estimatedWaitMinutes * 60 * 1000
+    ).toISOString();
+    setActiveWalkIns((prev) => [
+      ...prev,
+      {
+        id: data.entry!.id,
+        customerName: data.entry!.customerName,
+        estimatedWaitMinutes: data.entry!.estimatedWaitMinutes,
+        endsAtIso,
+      },
+    ]);
+    setFeedback(`Reserved 1 station for ${minutes} min.`);
+    router.refresh();
+  }
+
+  async function handleEndWalkIn(id: string) {
+    setSaving(true);
+    setFeedback("");
+    const res = await fetch("/api/admin/walkins", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "STATUS",
+        id,
+        status: "SERVED",
+      }),
+    });
+    setSaving(false);
+    if (res.ok) {
+      setActiveWalkIns((prev) => prev.filter((w) => w.id !== id));
+      setFeedback("Walk-in station freed.");
+      router.refresh();
+    }
+  }
+
+  const totalInUseNow = Math.min(4, onlineInUseNow + activeWalkIns.length);
+  const freeStationsNow = Math.max(0, 4 - totalInUseNow);
   const isBookingPaused = mode === "BOOKING_PAUSED";
 
   return (
@@ -152,35 +223,76 @@ export function StoreStatusControl({
         </div>
       </div>
 
-      {/* Live 4-station occupancy bar */}
-      <div className="rounded-2xl border border-border bg-surface-soft p-4 space-y-2.5">
+      {/* Live Timed 4-Station Occupancy Bar */}
+      <div className="rounded-2xl border border-border bg-surface-soft p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-semibold text-brand">
-            Live stations (4 total): {occupiedSlots} Full · {4 - occupiedSlots} Empty
+            Right now: {onlineInUseNow} Booked + {activeWalkIns.length} Walk-in ={" "}
+            {totalInUseNow} / 4 In Use · {freeStationsNow} Free
           </p>
           <span className="text-[11px] text-text-muted">
-            Tap how many stations are currently occupied
+            Walk-in holds auto-expire when finished
           </span>
         </div>
-        <div className="grid grid-cols-5 gap-2">
-          {[0, 1, 2, 3, 4].map((count) => (
-            <button
-              key={count}
-              type="button"
-              disabled={saving}
-              onClick={() => applyStatus(count === 4 ? "FULL" : "OPEN", undefined, count)}
-              className={cn(
-                "rounded-xl border px-2 py-2 text-center text-xs font-medium transition-colors cursor-pointer",
-                occupiedSlots === count
-                  ? "border-brand bg-brand text-white"
-                  : "border-border bg-white text-text hover:bg-blush/50"
-              )}
-            >
-              {count} Full
-              <span className="block text-[10px] opacity-80">{4 - count} Empty</span>
-            </button>
-          ))}
+
+        <div className="grid grid-cols-3 gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={saving || totalInUseNow >= 4}
+            onClick={() => void handleAddTimedWalkIn(15, "15m")}
+          >
+            +1 Walk-in · 15m
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={saving || totalInUseNow >= 4}
+            onClick={() => void handleAddTimedWalkIn(30, "30m")}
+          >
+            +1 Walk-in · 30m
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={saving || totalInUseNow >= 4}
+            onClick={() => void handleAddTimedWalkIn(60, "60m")}
+          >
+            +1 Walk-in · 60m
+          </Button>
         </div>
+
+        {activeWalkIns.length > 0 && (
+          <div className="flex flex-wrap gap-2 pt-1">
+            {activeWalkIns.map((w) => (
+              <div
+                key={w.id}
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-white px-3 py-1 text-xs"
+              >
+                <span className="font-medium text-brand">{w.customerName}</span>
+                <span className="text-text-muted">
+                  until{" "}
+                  {new Date(w.endsAtIso).toLocaleTimeString("en-US", {
+                    timeZone: "America/New_York",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </span>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void handleEndWalkIn(w.id)}
+                  className="font-medium text-danger hover:underline cursor-pointer"
+                >
+                  End early
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* One-tap Declare Holiday */}

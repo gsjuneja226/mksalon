@@ -38,9 +38,16 @@ export default async function AdminDashboardPage() {
   let waitlistCount = 0;
   let walkInCount = 0;
   let noShowCount = 0;
+  let onlineInUseNow = 0;
+  let activeWalkIns: {
+    id: string;
+    customerName: string;
+    estimatedWaitMinutes: number;
+    endsAtIso: string;
+  }[] = [];
 
   try {
-    const [sStatus, tBookings, pApprovals, wCount, wiCount, nsCount] =
+    const [sStatus, tBookings, pApprovals, wCount, wiRows, nsCount, oInUse] =
       await Promise.all([
         prisma.storeStatus.findFirst({ orderBy: { updatedAt: "desc" } }),
         prisma.booking.findMany({
@@ -55,15 +62,36 @@ export default async function AdminDashboardPage() {
           where: { ...staffScope, status: BookingStatus.PENDING_APPROVAL },
         }),
         prisma.waitlistEntry.count({ where: { status: "WAITING" } }),
-        prisma.walkInQueueEntry.count({ where: { status: WalkInStatus.WAITING } }),
+        prisma.walkInQueueEntry.findMany({
+          where: { status: WalkInStatus.WAITING },
+          orderBy: { createdAt: "asc" },
+        }),
         prisma.booking.count({ where: { status: BookingStatus.NO_SHOW } }),
+        prisma.booking.count({
+          where: {
+            startTime: { lte: now },
+            endTime: { gt: now },
+            status: { in: [BookingStatus.CONFIRMED, BookingStatus.PENDING_APPROVAL] },
+          },
+        }),
       ]);
     storeStatus = sStatus;
     todayBookings = tBookings;
     pendingApprovals = pApprovals;
     waitlistCount = wCount;
-    walkInCount = wiCount;
+    activeWalkIns = wiRows
+      .map((w) => ({
+        id: w.id,
+        customerName: w.customerName,
+        estimatedWaitMinutes: w.estimatedWaitMinutes,
+        endsAtIso: new Date(
+          w.createdAt.getTime() + w.estimatedWaitMinutes * 60 * 1000
+        ).toISOString(),
+      }))
+      .filter((w) => new Date(w.endsAtIso) > now);
+    walkInCount = activeWalkIns.length;
     noShowCount = nsCount;
+    onlineInUseNow = oInUse;
   } catch {
     // Fallback to demo preview metrics when DATABASE_URL is not connected yet
     storeStatus = { mode: "OPEN", message: "Walk-ins welcome · Pickerington, OH", waitMinutes: null };
@@ -117,6 +145,8 @@ export default async function AdminDashboardPage() {
           initialMessage={storeStatus?.message || null}
           initialWaitMinutes={storeStatus?.waitMinutes || null}
           initialOccupiedSlots={storeStatus?.occupiedSlots ?? 0}
+          onlineInUseNow={onlineInUseNow}
+          initialWalkIns={activeWalkIns}
         />
       )}
 

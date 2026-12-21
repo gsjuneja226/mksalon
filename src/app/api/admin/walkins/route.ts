@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { WalkInStatus } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
@@ -38,6 +39,9 @@ export async function POST(req: NextRequest) {
         estimatedWaitMinutes: parsed.data.estimatedWaitMinutes,
       },
     });
+    revalidatePath("/");
+    revalidatePath("/book");
+    revalidatePath("/admin");
     return NextResponse.json({ ok: true, entry });
   }
 
@@ -45,5 +49,8 @@ export async function POST(req: NextRequest) {
     where: { id: parsed.data.id },
     data: { status: parsed.data.status },
   });
+  revalidatePath("/");
+  revalidatePath("/book");
+  revalidatePath("/admin");
   return NextResponse.json({ ok: true, entry: updated });
 }
