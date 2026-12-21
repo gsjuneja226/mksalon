@@ -89,6 +89,46 @@ function formatVisitWindow(startIso: string, endIso: string) {
   return `${datePart} · ${startTime} – ${endTime}`;
 }
 
+function LiveStatusTracker({ status }: { status: string }) {
+  const isPending = status === "PENDING_APPROVAL";
+  const isAccepted = status === "CONFIRMED" || status === "COMPLETED";
+  const isRejected = status === "DECLINED";
+
+  if (!isPending && !isAccepted && !isRejected) return null;
+
+  return (
+    <div className="mt-2.5 grid grid-cols-3 gap-1.5 rounded-xl border border-border bg-surface-soft p-2 text-center text-[10px] sm:gap-2 sm:p-2.5 sm:text-xs">
+      <div className="font-semibold text-success">
+        1. Request sent ✓
+      </div>
+      <div
+        className={cn(
+          "font-semibold",
+          isPending ? "text-warning" : "text-success"
+        )}
+      >
+        {isPending ? "2. Admin reviewing ●" : "2. Reviewed ✓"}
+      </div>
+      <div
+        className={cn(
+          "font-semibold",
+          isAccepted
+            ? "text-success"
+            : isRejected
+              ? "text-danger"
+              : "text-text-muted font-normal"
+        )}
+      >
+        {isAccepted
+          ? "3. Accepted ✓"
+          : isRejected
+            ? "3. Rejected ✕"
+            : "3. Decision"}
+      </div>
+    </div>
+  );
+}
+
 export function AccountDashboard({
   initialData,
   clerkEnabled = false,
@@ -111,21 +151,39 @@ export function AccountDashboard({
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
 
-  const refreshAccount = React.useCallback(async () => {
-    setRefreshing(true);
+  const refreshAccount = React.useCallback(async (silent = false) => {
+    if (!silent) setRefreshing(true);
     try {
-      const res = await fetch("/api/account");
+      const res = await fetch("/api/account", { cache: "no-store" });
       if (res.ok) {
         const json = (await res.json()) as AccountData;
         setData(json);
-        setProfileName(json.customer.name);
-        setProfilePhone(json.customer.phone || "");
-        router.refresh();
+        if (!silent) {
+          setProfileName(json.customer.name);
+          setProfilePhone(json.customer.phone || "");
+          router.refresh();
+        }
       }
     } finally {
-      setRefreshing(false);
+      if (!silent) setRefreshing(false);
     }
   }, [router]);
+
+  // Live tracking: auto-poll every 10s + refresh on tab focus while signed in
+  React.useEffect(() => {
+    if (!data) return;
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refreshAccount(true);
+      }
+    }, 10_000);
+    const onFocus = () => void refreshAccount(true);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [data, refreshAccount]);
 
   async function handleLogout() {
     await fetch("/api/auth/customer/logout", { method: "POST" });
@@ -203,7 +261,10 @@ export function AccountDashboard({
             </p>
           </div>
           {clerkEnabled ? (
-            <ClerkCustomerSignIn onSignedIn={() => void refreshAccount()} />
+            <ClerkCustomerSignIn
+              redirectTo="/account"
+              onSignedIn={() => void refreshAccount()}
+            />
           ) : (
             <CustomerOtpLogin
               onSuccess={() => {
@@ -238,6 +299,10 @@ export function AccountDashboard({
           <p className="mt-0.5 text-sm text-text-muted">
             {data.customer.email}
             {data.customer.phone ? ` · ${data.customer.phone}` : ""}
+          </p>
+          <p className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-success">
+            <span className="h-1.5 w-1.5 rounded-full bg-success animate-pulse" aria-hidden="true" />
+            Live tracking enabled · updates automatically
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -353,7 +418,7 @@ export function AccountDashboard({
                 className="border-warning/40 bg-warning/5 p-4 sm:p-5 space-y-1.5"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="warning">Pending Approval</Badge>
+                  <Badge variant="warning">Request Sent</Badge>
                   <span className="text-xs font-mono text-text-muted">{b.reference}</span>
                 </div>
                 <p className="font-display text-xl font-medium text-text">
@@ -364,8 +429,9 @@ export function AccountDashboard({
                   {formatDuration(b.totalDurationMinutes)} · {formatCurrency(b.totalPriceCents)} (pay in salon)
                 </p>
                 <p className="text-xs text-text-muted">
-                  Your status will update to <strong>Booked</strong> once the salon approves this request.
+                  Your request is sent. You&apos;ll get an email as soon as the salon accepts or rejects it.
                 </p>
+                <LiveStatusTracker status={b.status} />
               </Card>
             ))}
           </div>
@@ -391,27 +457,30 @@ export function AccountDashboard({
               <Card
                 key={b.id}
                 tone="white"
-                className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center sm:p-5"
+                className="space-y-2 p-4 sm:p-5"
               >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="success">Booked</Badge>
-                    <span className="text-xs font-mono text-text-muted">{b.reference}</span>
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="success">Accepted · Booked</Badge>
+                      <span className="text-xs font-mono text-text-muted">{b.reference}</span>
+                    </div>
+                    <p className="font-display text-xl font-medium text-text">
+                      {b.items.map((i) => i.serviceNameSnapshot).join(" + ")}
+                    </p>
+                    <p className="text-xs text-text-muted sm:text-sm">
+                      {formatVisitWindow(b.startTime, b.endTime)} ·{" "}
+                      {formatDuration(b.totalDurationMinutes)} · {formatCurrency(b.totalPriceCents)} (pay in salon)
+                    </p>
                   </div>
-                  <p className="font-display text-xl font-medium text-text">
-                    {b.items.map((i) => i.serviceNameSnapshot).join(" + ")}
-                  </p>
-                  <p className="text-xs text-text-muted sm:text-sm">
-                    {formatVisitWindow(b.startTime, b.endTime)} ·{" "}
-                    {formatDuration(b.totalDurationMinutes)} · {formatCurrency(b.totalPriceCents)} (pay in salon)
-                  </p>
+                  <a
+                    href={`/api/bookings/${b.id}/ics`}
+                    className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+                  >
+                    Add to calendar
+                  </a>
                 </div>
-                <a
-                  href={`/api/bookings/${b.id}/ics`}
-                  className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
-                >
-                  Add to calendar
-                </a>
+                <LiveStatusTracker status={b.status} />
               </Card>
             ))}
           </div>
@@ -440,20 +509,23 @@ export function AccountDashboard({
                 <Card
                   key={b.id}
                   tone="soft"
-                  className="flex flex-col justify-between gap-2 p-4 sm:flex-row sm:items-center"
+                  className="space-y-2 p-4"
                 >
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-medium text-text">
-                      {b.items.map((i) => i.serviceNameSnapshot).join(" + ")}
-                    </p>
-                    <p className="text-xs text-text-muted">
-                      {formatVisitWindow(b.startTime, b.endTime)} · {b.reference}
-                    </p>
-                    {b.status === "DECLINED" && b.internalNotes && (
-                      <p className="text-xs text-danger">Note: {b.internalNotes}</p>
-                    )}
+                  <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-medium text-text">
+                        {b.items.map((i) => i.serviceNameSnapshot).join(" + ")}
+                      </p>
+                      <p className="text-xs text-text-muted">
+                        {formatVisitWindow(b.startTime, b.endTime)} · {b.reference}
+                      </p>
+                      {b.status === "DECLINED" && b.internalNotes && (
+                        <p className="text-xs text-danger">Note: {b.internalNotes}</p>
+                      )}
+                    </div>
+                    <Badge variant={st.variant}>{st.label}</Badge>
                   </div>
-                  <Badge variant={st.variant}>{st.label}</Badge>
+                  <LiveStatusTracker status={b.status} />
                 </Card>
               );
             })}

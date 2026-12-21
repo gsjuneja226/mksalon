@@ -641,6 +641,7 @@ export function BookingWizard({
               </p>
               {clerkEnabled ? (
                 <ClerkCustomerSignIn
+                  redirectTo="/book"
                   onSignedIn={async () => {
                     const res = await fetch("/api/account");
                     if (res.ok) {
@@ -864,10 +865,10 @@ export function BookingWizard({
                 }
               >
                 {confirmation.status === "CONFIRMED"
-                  ? "Booked"
+                  ? "Accepted · Booked"
                   : confirmation.status === "DECLINED"
                     ? "Request Rejected"
-                    : "Pending Salon Approval"}
+                    : "Request Sent"}
               </Badge>
               <p className="mt-1 text-xs font-mono text-text-muted">
                 Reference: {confirmation.reference}
@@ -877,15 +878,22 @@ export function BookingWizard({
 
           <h1 className="font-display text-3xl font-medium text-brand sm:text-4xl">
             {confirmation.status === "CONFIRMED"
-              ? "You're booked! We look forward to seeing you."
+              ? "Accepted! We look forward to seeing you."
               : confirmation.status === "DECLINED"
                 ? "Request rejected"
-                : "Booking request sent — awaiting salon approval."}
+                : "Your request is sent!"}
           </h1>
           {confirmation.status === "PENDING_APPROVAL" && (
-            <p className="text-sm text-text-muted">
-              Once the salon approves your request, your status will update to <strong>Booked</strong> in My Account and by email.
-            </p>
+            <div className="space-y-3">
+              <p className="text-sm text-text-muted">
+                The salon will review your request shortly. Once accepted, you&apos;ll receive an email confirmation and see the live update in <strong>My Account</strong>.
+              </p>
+              <div className="grid grid-cols-3 gap-2 rounded-2xl border border-warning/35 bg-warning/5 p-3 text-center text-[11px] sm:text-xs">
+                <div className="font-semibold text-success">1. Request Sent ✓</div>
+                <div className="font-semibold text-warning">2. Salon Reviewing ●</div>
+                <div className="text-text-muted">3. Accepted / Rejected</div>
+              </div>
+            </div>
           )}
 
           <div className="rounded-2xl bg-surface-soft p-5 text-sm space-y-2">
@@ -907,17 +915,17 @@ export function BookingWizard({
           </div>
 
           <div className="flex flex-wrap gap-3">
+            <Link href="/account" className={cn(buttonVariants({ variant: "primary", size: "md" }))}>
+              Track live in My Account
+            </Link>
             <a
               href={`/api/bookings/${confirmation.id}/ics${
                 confirmation.manageToken ? `?token=${confirmation.manageToken}` : ""
               }`}
-              className={cn(buttonVariants({ variant: "primary", size: "md" }))}
+              className={cn(buttonVariants({ variant: "secondary", size: "md" }))}
             >
               Add to calendar (.ics)
             </a>
-            <Link href="/account" className={cn(buttonVariants({ variant: "secondary", size: "md" }))}>
-              My account
-            </Link>
           </div>
         </Card>
       )}

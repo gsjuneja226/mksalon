@@ -6,8 +6,10 @@ import { LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function ClerkCustomerSignIn({
+  redirectTo = "/account",
   onSignedIn,
 }: {
+  redirectTo?: string;
   onSignedIn: () => void;
 }) {
   const { isSignedIn, isLoaded } = useUser();
@@ -30,7 +32,13 @@ export function ClerkCustomerSignIn({
 
   return (
     <div className="flex justify-center">
-      <SignIn routing="hash" />
+      <SignIn
+        routing="hash"
+        forceRedirectUrl={redirectTo}
+        fallbackRedirectUrl={redirectTo}
+        signUpForceRedirectUrl={redirectTo}
+        signUpFallbackRedirectUrl={redirectTo}
+      />
     </div>
   );
 }
@@ -46,7 +54,7 @@ export function ClerkCustomerLogoutButton({
   return (
     <Button
       variant="secondary"
-      size="md"
+      size="sm"
       disabled={signingOut}
       onClick={async () => {
         setSigningOut(true);

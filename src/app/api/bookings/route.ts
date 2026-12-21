@@ -61,7 +61,6 @@ export async function POST(req: NextRequest) {
     const maxStrikes = Number(settingMap.get("maxNoShowStrikes") || "3");
     const maxActive = Number(settingMap.get("maxActiveBookingsPerCustomer") || "3");
     const maxPerDay = Number(settingMap.get("maxBookingsPerCustomerPerDay") || "2");
-    const globalApprovalMode = settingMap.get("approvalMode") || "MANUAL";
     const pendingExpiryHours = Number(settingMap.get("pendingExpiryHours") || "12");
     const tz = settingMap.get("salonTimezone") || SALON_CONFIG.timezone;
 
@@ -114,19 +113,9 @@ export async function POST(req: NextRequest) {
     const endTime = new Date(startTime.getTime() + totalDurationMinutes * 60 * 1000);
     const dateStr = formatInTimeZone(startTime, tz, "yyyy-MM-dd");
 
-    // Determine approval mode (per-service override > global)
-    const requiresManual =
-      services.some((s) => s.approvalMode === "MANUAL") ||
-      (globalApprovalMode === "MANUAL" &&
-        !services.every((s) => s.approvalMode === "AUTO"));
-
-    const bookingStatus = requiresManual
-      ? BookingStatus.PENDING_APPROVAL
-      : BookingStatus.CONFIRMED;
-
-    const pendingExpiresAt = requiresManual
-      ? new Date(Date.now() + pendingExpiryHours * 60 * 60 * 1000)
-      : null;
+    // All online customer bookings arrive as a request awaiting admin approval
+    const bookingStatus = BookingStatus.PENDING_APPROVAL;
+    const pendingExpiresAt = new Date(Date.now() + pendingExpiryHours * 60 * 60 * 1000);
 
     // Serializable transaction with re-check of availability & customer limits
     const created = await prisma.$transaction(

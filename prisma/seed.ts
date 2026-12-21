@@ -198,8 +198,8 @@ async function main() {
     await prisma.capacityRule.create({
       data: {
         name: "Default Salon Capacity",
-        maxConcurrentStore: 3,
-        maxConcurrentPerSlot: 3,
+        maxConcurrentStore: 4,
+        maxConcurrentPerSlot: 4,
         maxBookingsPerDay: 24,
         maxPerStaffPerDay: 10,
         active: true,
@@ -240,7 +240,7 @@ async function main() {
     maxActiveBookingsPerCustomer: "3",
     maxBookingsPerCustomerPerDay: "2",
     maxNoShowStrikes: "3",
-    approvalMode: "AUTO",
+    approvalMode: "MANUAL",
     pendingExpiryHours: "12",
     waitlistClaimMinutes: "15",
     salonName: SALON_CONFIG.name,
