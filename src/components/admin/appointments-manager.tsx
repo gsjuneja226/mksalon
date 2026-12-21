@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Download, Plus, Phone, RefreshCw, Check, X } from "lucide-react";
+import { Download, Plus, Phone, RefreshCw, Check, X, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -486,6 +486,33 @@ export function AppointmentsManager({
                     )}
                     {isBooked && (
                       <>
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          disabled={busyId === b.id}
+                          onClick={async () => {
+                            setBusyId(b.id);
+                            setFeedback(null);
+                            try {
+                              const res = await fetch(`/api/admin/bookings/${b.id}/remind`, {
+                                method: "POST",
+                              });
+                              const data = (await res.json()) as { error?: string };
+                              setFeedback(
+                                res.ok
+                                  ? { text: "Reminder email sent to customer." }
+                                  : { text: data.error || "Could not send reminder.", isError: true }
+                              );
+                            } catch {
+                              setFeedback({ text: "Network error sending reminder.", isError: true });
+                            } finally {
+                              setBusyId(null);
+                            }
+                          }}
+                        >
+                          <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Remind</span>
+                        </Button>
                         <Button
                           size="sm"
                           variant="secondary"

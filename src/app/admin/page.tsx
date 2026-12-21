@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { BookingStatus, WalkInStatus } from "@prisma/client";
+import { BookingStatus, NotificationStatus, WalkInStatus } from "@prisma/client";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { prisma } from "@/lib/db/prisma";
 import { requireAdminSession } from "@/lib/auth/admin-auth";
 import { SALON_CONFIG } from "@/lib/config/salon";
 import { StoreStatusControl } from "@/components/admin/store-status-control";
 import { PendingRequestsPanel } from "@/components/admin/pending-requests-panel";
+import { UpcomingRemindersPanel } from "@/components/admin/upcoming-reminders-panel";
 import { BookingsChart } from "@/components/admin/bookings-chart";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -53,6 +54,7 @@ export default async function AdminDashboardPage() {
     storeStatus,
     todayBookings,
     pendingBookings,
+    upcomingBookings,
     weekBookings,
     wiRows,
     noShowCount,
@@ -73,6 +75,15 @@ export default async function AdminDashboardPage() {
     }),
     prisma.booking.findMany({
       where: {
+        status: BookingStatus.CONFIRMED,
+        endTime: { gt: now },
+      },
+      include: { customer: true, items: true },
+      orderBy: { startTime: "asc" },
+      take: 25,
+    }),
+    prisma.booking.findMany({
+      where: {
         startTime: { gte: sevenDaysStartUtc, lte: endOfDayUtc },
         status: { notIn: [BookingStatus.DECLINED, BookingStatus.EXPIRED] },
       },
@@ -84,6 +95,29 @@ export default async function AdminDashboardPage() {
     }),
     prisma.booking.count({ where: { status: BookingStatus.NO_SHOW } }),
   ]);
+
+  const upcomingIds = upcomingBookings.map((b) => b.id);
+  const reminderLogs =
+    upcomingIds.length > 0
+      ? await prisma.notificationLog.findMany({
+          where: {
+            relatedBookingId: { in: upcomingIds },
+            template: { in: ["booking_reminder", "booking_reminder_manual"] },
+            status: NotificationStatus.SENT,
+          },
+          orderBy: { sentAt: "desc" },
+          select: { relatedBookingId: true, sentAt: true, createdAt: true },
+        })
+      : [];
+  const lastRemindedMap = new Map<string, string>();
+  for (const log of reminderLogs) {
+    if (log.relatedBookingId && !lastRemindedMap.has(log.relatedBookingId)) {
+      lastRemindedMap.set(
+        log.relatedBookingId,
+        (log.sentAt || log.createdAt).toISOString()
+      );
+    }
+  }
 
   const activeWalkIns = wiRows
     .map((w) => ({
@@ -164,6 +198,24 @@ export default async function AdminDashboardPage() {
       {admin?.role === "OWNER" && (
         <StoreStatusControl initialMode={storeStatus?.mode || "OPEN"} />
       )}
+
+      {/* 3. Upcoming Bookings & Reminders */}
+      <UpcomingRemindersPanel
+        initialItems={upcomingBookings.map((b) => ({
+          id: b.id,
+          reference: b.reference,
+          startTimeIso: b.startTime.toISOString(),
+          endTimeIso: b.endTime.toISOString(),
+          totalDurationMinutes: b.totalDurationMinutes,
+          totalPriceCents: b.totalPriceCents,
+          customerName: b.customer.name,
+          customerEmail: b.customer.email,
+          customerPhone: b.customer.phone,
+          servicesLabel: b.items.map((i) => i.serviceNameSnapshot).join(" + "),
+          notes: b.notes,
+          lastRemindedAtIso: lastRemindedMap.get(b.id) || null,
+        }))}
+      />
 
       {/* 3. Key numbers */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
