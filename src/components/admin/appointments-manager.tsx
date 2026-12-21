@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CustomerHistoryModal } from "@/components/admin/customer-history-modal";
 import { cn, formatCurrency } from "@/lib/utils";
 
 interface BookingItem {
@@ -21,7 +22,7 @@ interface BookingItem {
   totalPriceCents: number;
   notes: string | null;
   internalNotes: string | null;
-  customer: { name: string; email: string; phone: string | null };
+  customer: { id: string; name: string; email: string; phone: string | null };
   items: { serviceNameSnapshot: string }[];
 }
 
@@ -95,6 +96,7 @@ export function AppointmentsManager({
   const [refreshing, setRefreshing] = React.useState(false);
   const [decliningId, setDecliningId] = React.useState<string | null>(null);
   const [declineReason, setDeclineReason] = React.useState("");
+  const [selectedCustomerId, setSelectedCustomerId] = React.useState<string | null>(null);
   const [feedback, setFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
 
   // Manual booking form
@@ -414,7 +416,13 @@ export function AppointmentsManager({
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={st.variant}>{st.label}</Badge>
-                      <span className="font-semibold text-brand">{b.customer.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCustomerId(b.customer.id)}
+                        className="font-semibold text-brand underline decoration-border underline-offset-4 hover:decoration-brand cursor-pointer"
+                      >
+                        {b.customer.name}
+                      </button>
                       <span className="text-[11px] font-mono text-text-muted">{b.reference}</span>
                       {b.source !== "ONLINE" && (
                         <span className="rounded-full bg-surface-soft px-2 py-0.5 text-[10px] text-text-muted">
@@ -584,6 +592,10 @@ export function AppointmentsManager({
           })}
         </div>
       )}
+      <CustomerHistoryModal
+        customerId={selectedCustomerId}
+        onClose={() => setSelectedCustomerId(null)}
+      />
     </div>
   );
 }

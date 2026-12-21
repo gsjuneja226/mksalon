@@ -74,6 +74,7 @@ export default async function AdminUpcomingPage() {
           endTimeIso: b.endTime.toISOString(),
           totalDurationMinutes: b.totalDurationMinutes,
           totalPriceCents: b.totalPriceCents,
+          customerId: b.customer.id,
           customerName: b.customer.name,
           customerEmail: b.customer.email,
           customerPhone: b.customer.phone,

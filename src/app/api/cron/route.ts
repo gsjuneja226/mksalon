@@ -5,7 +5,7 @@ import {
   StoreStatusMode,
   WaitlistStatus,
 } from "@prisma/client";
-import { formatInTimeZone } from "date-fns-tz";
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { prisma } from "@/lib/db/prisma";
 import { SALON_CONFIG } from "@/lib/config/salon";
 import {
@@ -28,6 +28,7 @@ export async function GET(req: NextRequest) {
     waitlistExpired: 0,
     statusReverted: 0,
     retriedNotifications: 0,
+    morningDigestSent: false,
   };
 
   // 1. Auto-revert StoreStatus if autoRevertAt passed
@@ -151,6 +152,85 @@ export async function GET(req: NextRequest) {
       data: { attempts: log.attempts + 1 },
     });
     results.retriedNotifications += 1;
+  }
+
+  // 6. Daily Morning Schedule Digest Email to Salon Owner (runs at 13:00 UTC = 8am EST / 9am EDT)
+  const digestRecipient =
+    process.env.SALON_NOTIFICATION_EMAIL || SALON_CONFIG.email.display;
+  const tz = SALON_CONFIG.timezone;
+  const todayStr = formatInTimeZone(now, tz, "yyyy-MM-dd");
+  const todayStartUtc = fromZonedTime(`${todayStr}T00:00:00`, tz);
+  const todayEndUtc = fromZonedTime(`${todayStr}T23:59:59`, tz);
+
+  const alreadySentDigest = await prisma.notificationLog.findFirst({
+    where: {
+      template: "owner_morning_digest",
+      status: NotificationStatus.SENT,
+      createdAt: { gte: todayStartUtc },
+    },
+  });
+
+  if (!alreadySentDigest && digestRecipient) {
+    const todaysApproved = await prisma.booking.findMany({
+      where: {
+        status: BookingStatus.CONFIRMED,
+        startTime: { gte: todayStartUtc, lte: todayEndUtc },
+      },
+      include: { customer: true, items: true },
+      orderBy: { startTime: "asc" },
+    });
+
+    const esc = (s: string) =>
+      s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+    const totalExpected = todaysApproved.reduce((sum, b) => sum + b.totalPriceCents, 0);
+    const rowsHtml =
+      todaysApproved.length === 0
+        ? `<p style="font-size:14px;color:#525d5d;">No approved appointments scheduled yet for today.</p>`
+        : `<table style="width:100%;border-collapse:collapse;font-size:13px;">
+            ${todaysApproved
+              .map(
+                (b) => `<tr>
+                  <td style="padding:10px 8px;border-bottom:1px solid #e8e2e0;font-weight:600;color:#2C4A4A;white-space:nowrap;">
+                    ${formatInTimeZone(b.startTime, tz, "h:mm a")} – ${formatInTimeZone(b.endTime, tz, "h:mm a")}
+                  </td>
+                  <td style="padding:10px 8px;border-bottom:1px solid #e8e2e0;">
+                    <strong>${esc(b.customer.name)}</strong>${b.customer.phone ? ` (${esc(b.customer.phone)})` : ""}<br/>
+                    <span style="color:#525d5d;">${esc(b.items.map((i) => i.serviceNameSnapshot).join(" + "))} · ${b.totalDurationMinutes} min</span>
+                  </td>
+                  <td style="padding:10px 8px;border-bottom:1px solid #e8e2e0;text-align:right;font-weight:600;">
+                    $${(b.totalPriceCents / 100).toFixed(0)}
+                  </td>
+                </tr>`
+              )
+              .join("")}
+          </table>`;
+
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://mksalon-ten.vercel.app";
+    const digestHtml = `
+      <div style="font-family:system-ui,-apple-system,sans-serif;max-width:580px;margin:0 auto;padding:28px 20px;color:#121616;background:#ffffff;">
+        <p style="font-size:12px;color:#2C4A4A;font-weight:600;margin:0 0 6px;">${SALON_CONFIG.name} · Morning Schedule</p>
+        <h1 style="font-family:Georgia,serif;font-size:26px;color:#2C4A4A;font-weight:500;margin:0 0 12px;">
+          ${formatInTimeZone(now, tz, "EEEE, MMM d, yyyy")}
+        </h1>
+        <p style="font-size:14px;color:#525d5d;margin:0 0 18px;">
+          <strong>${todaysApproved.length}</strong> approved appointment${todaysApproved.length === 1 ? "" : "s"} today · Expected total: <strong>$${(totalExpected / 100).toFixed(0)}</strong>
+        </p>
+        ${rowsHtml}
+        <p style="margin:22px 0 0;">
+          <a href="${siteUrl}/admin/upcoming" style="display:inline-block;background:#2C4A4A;color:#ffffff;text-decoration:none;padding:10px 20px;border-radius:999px;font-size:13px;font-weight:500;">
+            Open Upcoming Appointments
+          </a>
+        </p>
+      </div>
+    `;
+
+    results.morningDigestSent = await sendLoggedEmail({
+      to: digestRecipient,
+      template: "owner_morning_digest",
+      subject: `Today's schedule (${todaysApproved.length} booked) · ${formatInTimeZone(now, tz, "EEE, MMM d")}`,
+      html: digestHtml,
+    });
   }
 
   return NextResponse.json({ ok: true, results });

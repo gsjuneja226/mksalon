@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { CustomerHistoryModal } from "@/components/admin/customer-history-modal";
 import { cn, formatCurrency } from "@/lib/utils";
 
 export interface UpcomingBookingItem {
@@ -16,6 +17,7 @@ export interface UpcomingBookingItem {
   endTimeIso: string;
   totalDurationMinutes: number;
   totalPriceCents: number;
+  customerId: string;
   customerName: string;
   customerEmail: string;
   customerPhone: string | null;
@@ -58,6 +60,7 @@ export function UpcomingRemindersPanel({
   const [bulkSending, setBulkSending] = React.useState(false);
   const [cancellingId, setCancellingId] = React.useState<string | null>(null);
   const [cancelReason, setCancelReason] = React.useState("");
+  const [selectedCustomerId, setSelectedCustomerId] = React.useState<string | null>(null);
   const [feedback, setFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
 
   const unremindedNext24h = items.filter(
@@ -229,9 +232,13 @@ export function UpcomingRemindersPanel({
                       <Badge variant={rel.isUrgent ? "warning" : "default"}>
                         {rel.label}
                       </Badge>
-                      <span className="font-semibold text-brand">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCustomerId(item.customerId)}
+                        className="font-semibold text-brand underline decoration-border underline-offset-4 hover:decoration-brand cursor-pointer"
+                      >
                         {item.customerName}
-                      </span>
+                      </button>
                       <span className="text-[11px] font-mono text-text-muted">
                         {item.reference}
                       </span>
@@ -382,6 +389,10 @@ export function UpcomingRemindersPanel({
           })}
         </div>
       )}
+      <CustomerHistoryModal
+        customerId={selectedCustomerId}
+        onClose={() => setSelectedCustomerId(null)}
+      />
     </Card>
   );
 }

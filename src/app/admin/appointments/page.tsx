@@ -7,7 +7,7 @@ export default async function AdminAppointmentsPage() {
   const [bookings, services] = await Promise.all([
     prisma.booking.findMany({
       include: {
-        customer: { select: { name: true, email: true, phone: true } },
+        customer: { select: { id: true, name: true, email: true, phone: true } },
         items: { select: { serviceNameSnapshot: true } },
       },
       orderBy: [{ status: "asc" }, { startTime: "desc" }],

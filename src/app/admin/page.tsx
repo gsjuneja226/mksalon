@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BookingStatus, NotificationStatus, WalkInStatus } from "@prisma/client";
+import { BookingStatus, NotificationStatus } from "@prisma/client";
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { prisma } from "@/lib/db/prisma";
 import { requireAdminSession } from "@/lib/auth/admin-auth";
@@ -56,7 +56,6 @@ export default async function AdminDashboardPage() {
     pendingBookings,
     upcomingBookings,
     weekBookings,
-    wiRows,
     noShowCount,
   ] = await Promise.all([
     prisma.storeStatus.findFirst({ orderBy: { updatedAt: "desc" } }),
@@ -87,11 +86,7 @@ export default async function AdminDashboardPage() {
         startTime: { gte: sevenDaysStartUtc, lte: endOfDayUtc },
         status: { notIn: [BookingStatus.DECLINED, BookingStatus.EXPIRED] },
       },
-      select: { startTime: true },
-    }),
-    prisma.walkInQueueEntry.findMany({
-      where: { status: WalkInStatus.WAITING },
-      orderBy: { createdAt: "asc" },
+      select: { startTime: true, status: true, totalPriceCents: true },
     }),
     prisma.booking.count({ where: { status: BookingStatus.NO_SHOW } }),
   ]);
@@ -119,17 +114,6 @@ export default async function AdminDashboardPage() {
     }
   }
 
-  const activeWalkIns = wiRows
-    .map((w) => ({
-      id: w.id,
-      customerName: w.customerName,
-      estimatedWaitMinutes: w.estimatedWaitMinutes,
-      endsAtIso: new Date(
-        w.createdAt.getTime() + w.estimatedWaitMinutes * 60 * 1000
-      ).toISOString(),
-    }))
-    .filter((w) => new Date(w.endsAtIso) > now);
-
   // Build real 7-day booking counts in salon timezone
   const dayCounts = new Map<string, number>();
   for (let i = 6; i >= 0; i--) {
@@ -153,6 +137,20 @@ export default async function AdminDashboardPage() {
         : formatInTimeZone(fromZonedTime(`${dStr}T12:00:00`, tz), tz, "EEE"),
     bookings: count,
   }));
+
+  const earningTodayCents = todayBookings
+    .filter(
+      (b) => b.status === BookingStatus.CONFIRMED || b.status === BookingStatus.COMPLETED
+    )
+    .reduce((sum, b) => sum + b.totalPriceCents, 0);
+  const earningWeekCents = weekBookings
+    .filter(
+      (b) => b.status === BookingStatus.CONFIRMED || b.status === BookingStatus.COMPLETED
+    )
+    .reduce((sum, b) => sum + b.totalPriceCents, 0);
+  const completedWeekCount = weekBookings.filter(
+    (b) => b.status === BookingStatus.COMPLETED
+  ).length;
 
   const bookedTodayCount = todayBookings.filter(
     (b) => b.status === BookingStatus.CONFIRMED || b.status === BookingStatus.COMPLETED
@@ -186,6 +184,7 @@ export default async function AdminDashboardPage() {
           endTimeIso: b.endTime.toISOString(),
           totalDurationMinutes: b.totalDurationMinutes,
           totalPriceCents: b.totalPriceCents,
+          customerId: b.customer.id,
           customerName: b.customer.name,
           customerEmail: b.customer.email,
           customerPhone: b.customer.phone,
@@ -208,6 +207,7 @@ export default async function AdminDashboardPage() {
           endTimeIso: b.endTime.toISOString(),
           totalDurationMinutes: b.totalDurationMinutes,
           totalPriceCents: b.totalPriceCents,
+          customerId: b.customer.id,
           customerName: b.customer.name,
           customerEmail: b.customer.email,
           customerPhone: b.customer.phone,
@@ -217,24 +217,30 @@ export default async function AdminDashboardPage() {
         }))}
       />
 
-      {/* 3. Key numbers */}
+      {/* 3. Daily / Weekly Earnings & Key numbers */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Card tone="white" className="p-4 sm:p-5">
+          <p className="text-xs text-text-muted">Today&apos;s earnings</p>
+          <p className="mt-1 font-display text-3xl font-medium text-brand sm:text-4xl">
+            {formatCurrency(earningTodayCents)}
+          </p>
+          <p className="text-[11px] text-text-muted">
+            {bookedTodayCount} booked/completed
+          </p>
+        </Card>
+        <Card tone="white" className="p-4 sm:p-5">
+          <p className="text-xs text-text-muted">7-day earnings</p>
+          <p className="mt-1 font-display text-3xl font-medium text-brand sm:text-4xl">
+            {formatCurrency(earningWeekCents)}
+          </p>
+          <p className="text-[11px] text-text-muted">
+            {completedWeekCount} completed
+          </p>
+        </Card>
         <Card tone="white" className="p-4 sm:p-5">
           <p className="text-xs text-text-muted">Pending approval</p>
           <p className="mt-1 font-display text-3xl font-medium text-brand sm:text-4xl">
             {pendingBookings.length}
-          </p>
-        </Card>
-        <Card tone="white" className="p-4 sm:p-5">
-          <p className="text-xs text-text-muted">Booked today</p>
-          <p className="mt-1 font-display text-3xl font-medium text-brand sm:text-4xl">
-            {bookedTodayCount}
-          </p>
-        </Card>
-        <Card tone="white" className="p-4 sm:p-5">
-          <p className="text-xs text-text-muted">Active walk-ins</p>
-          <p className="mt-1 font-display text-3xl font-medium text-brand sm:text-4xl">
-            {activeWalkIns.length}
           </p>
         </Card>
         <Card tone="white" className="p-4 sm:p-5">

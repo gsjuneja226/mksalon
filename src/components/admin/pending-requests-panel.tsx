@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { CustomerHistoryModal } from "@/components/admin/customer-history-modal";
 import { formatCurrency } from "@/lib/utils";
 
 export interface PendingBookingSummary {
@@ -16,6 +17,7 @@ export interface PendingBookingSummary {
   endTimeIso: string;
   totalDurationMinutes: number;
   totalPriceCents: number;
+  customerId: string;
   customerName: string;
   customerEmail: string;
   customerPhone: string | null;
@@ -33,6 +35,7 @@ export function PendingRequestsPanel({
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [decliningId, setDecliningId] = React.useState<string | null>(null);
   const [declineReason, setDeclineReason] = React.useState("");
+  const [selectedCustomerId, setSelectedCustomerId] = React.useState<string | null>(null);
   const [feedback, setFeedback] = React.useState<{ text: string; isError?: boolean } | null>(null);
 
   async function act(id: string, action: "APPROVE" | "DECLINE", reason?: string) {
@@ -110,7 +113,13 @@ export function PendingRequestsPanel({
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-brand">{item.customerName}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCustomerId(item.customerId)}
+                      className="font-semibold text-brand underline decoration-border underline-offset-4 hover:decoration-brand cursor-pointer"
+                    >
+                      {item.customerName}
+                    </button>
                     <span className="text-[11px] font-mono text-text-muted">{item.reference}</span>
                   </div>
                   <p className="text-sm text-text">{item.servicesLabel}</p>
@@ -212,6 +221,10 @@ export function PendingRequestsPanel({
           ))}
         </div>
       )}
+      <CustomerHistoryModal
+        customerId={selectedCustomerId}
+        onClose={() => setSelectedCustomerId(null)}
+      />
     </Card>
   );
 }
