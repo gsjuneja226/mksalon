@@ -154,8 +154,8 @@ export async function getDayAvailabilityFromDb(params: {
       openUntilDateStr: bookingWindow?.openUntilDate
         ? bookingWindow.openUntilDate.toISOString().slice(0, 10)
         : null,
-      rollingMaxAdvanceDays: bookingWindow?.rollingMaxAdvanceDays ?? 1,
-      maxAdvanceHours: Number(settingMap.get("maxAdvanceHours") || "24"),
+      rollingMaxAdvanceDays: bookingWindow?.rollingMaxAdvanceDays ?? 60,
+      maxAdvanceHours: null,
     },
     existingBookings: existingBookings.map((b) => ({
       id: b.id,
@@ -168,14 +168,14 @@ export async function getDayAvailabilityFromDb(params: {
     policy: {
       timezone: settingMap.get("salonTimezone") || tz,
       slotIntervalMinutes: Number(settingMap.get("slotIntervalMinutes") || "15"),
-      minNoticeHours: Number(settingMap.get("minNoticeHours") || "2"),
-      sameDayCutoffMinutes: Number(settingMap.get("sameDayCutoffMinutes") || "60"),
+      minNoticeHours: 0,
+      sameDayCutoffMinutes: 0,
     },
     occupiedSlots:
       storeStatus && (!storeStatus.autoRevertAt || storeStatus.autoRevertAt > new Date())
         ? storeStatus.occupiedSlots
         : 0,
-    blockSundays: true,
+    blockSundays: false,
     storeStatusMode:
       storeStatus && (!storeStatus.autoRevertAt || storeStatus.autoRevertAt > new Date())
         ? storeStatus.mode

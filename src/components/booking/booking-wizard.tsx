@@ -49,14 +49,6 @@ function getTodayDateStr(): string {
   return `${y}-${m}-${d}`;
 }
 
-function getTomorrowDateStr(): string {
-  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  const y = tomorrow.getFullYear();
-  const m = String(tomorrow.getMonth() + 1).padStart(2, "0");
-  const d = String(tomorrow.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
 export function BookingWizard({
   services,
   storeStatus,
@@ -565,12 +557,11 @@ export function BookingWizard({
                 id="booking-date"
                 type="date"
                 min={getTodayDateStr()}
-                max={getTomorrowDateStr()}
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
               />
               <p className="text-[11px] text-text-muted">
-                Bookings open for the next 24 hours only (closed Sundays).
+                Choose any upcoming open date to book.
               </p>
             </div>
 
