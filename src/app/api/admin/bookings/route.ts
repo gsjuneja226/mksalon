@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { BookingSource, BookingStatus } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
@@ -11,7 +12,7 @@ const manualBookingSchema = z.object({
   customerName: z.string().trim().min(2),
   customerPhone: z.string().trim().optional(),
   serviceIds: z.array(z.string().min(1)).min(1),
-  staffId: z.string().min(1),
+  staffId: z.string().optional().nullable(),
   startTimeIso: z.string().datetime(),
   source: z.enum(["PHONE", "WALK_IN"]).default("PHONE"),
   notes: z.string().max(600).optional(),
@@ -128,11 +129,21 @@ export async function POST(req: NextRequest) {
   const endTime = new Date(startTime.getTime() + totalDurationMinutes * 60 * 1000);
   const reference = `MK-${new Date().getUTCFullYear()}-${crypto.randomInt(1000, 9999)}`;
 
+  let resolvedStaffId = parsed.data.staffId || null;
+  if (!resolvedStaffId) {
+    const primaryStaff = await prisma.staff.findFirst({
+      where: { active: true },
+      orderBy: { sortOrder: "asc" },
+      select: { id: true },
+    });
+    resolvedStaffId = primaryStaff?.id || null;
+  }
+
   const booking = await prisma.booking.create({
     data: {
       reference,
       customerId: customer.id,
-      staffId: parsed.data.staffId,
+      staffId: resolvedStaffId,
       status: BookingStatus.CONFIRMED,
       source:
         parsed.data.source === "WALK_IN"
@@ -146,7 +157,7 @@ export async function POST(req: NextRequest) {
       items: {
         create: services.map((s) => ({
           serviceId: s.id,
-          staffId: parsed.data.staffId,
+          staffId: resolvedStaffId,
           serviceNameSnapshot: s.name,
           durationMinutesSnapshot: s.durationMinutes,
           bufferMinutesSnapshot: s.bufferMinutes,
@@ -163,8 +174,13 @@ export async function POST(req: NextRequest) {
     action: "MANUAL_BOOKING_CREATED",
     entityType: "Booking",
     entityId: booking.id,
-    after: booking,
+    after: { reference: booking.reference, status: booking.status, source: booking.source },
   });
+
+  revalidatePath("/");
+  revalidatePath("/book");
+  revalidatePath("/admin");
+  revalidatePath("/admin/appointments");
 
   return NextResponse.json({ ok: true, booking });
 }

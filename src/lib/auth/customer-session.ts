@@ -66,36 +66,47 @@ export async function getCurrentCustomer() {
           .toLowerCase();
 
         if (email) {
-          const fullName =
+          const primaryVerified =
+            user?.primaryEmailAddress?.verification?.status === "verified" ||
+            user?.emailAddresses?.some(
+              (e) =>
+                e.emailAddress.trim().toLowerCase() === email &&
+                e.verification?.status === "verified"
+            ) ||
+            false;
+
+          const clerkName =
             [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim() ||
             user?.username ||
             email.split("@")[0];
 
           const existing = await prisma.customer.findUnique({ where: { email } });
-          if (existing && !existing.deletedAt) {
-            if (!existing.verifiedEmail || (fullName && existing.name !== fullName)) {
+          if (existing) {
+            if (existing.deletedAt) return null;
+            const needsUpdate =
+              (!existing.verifiedEmail && primaryVerified) ||
+              (!existing.name?.trim() && Boolean(clerkName));
+            if (needsUpdate) {
               return await prisma.customer.update({
                 where: { id: existing.id },
                 data: {
-                  verifiedEmail: true,
-                  verifiedAt: existing.verifiedAt ?? new Date(),
-                  ...(fullName ? { name: fullName } : {}),
+                  verifiedEmail: existing.verifiedEmail || primaryVerified,
+                  verifiedAt: existing.verifiedAt ?? (primaryVerified ? new Date() : null),
+                  ...(existing.name?.trim() ? {} : { name: clerkName }),
                 },
               });
             }
             return existing;
           }
 
-          if (!existing) {
-            return await prisma.customer.create({
-              data: {
-                email,
-                name: fullName,
-                verifiedEmail: true,
-                verifiedAt: new Date(),
-              },
-            });
-          }
+          return await prisma.customer.create({
+            data: {
+              email,
+              name: clerkName,
+              verifiedEmail: primaryVerified,
+              verifiedAt: primaryVerified ? new Date() : null,
+            },
+          });
         }
       }
     }

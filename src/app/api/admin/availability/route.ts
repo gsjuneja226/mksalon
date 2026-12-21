@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { RecurrenceType, ScheduleScope } from "@prisma/client";
+import { revalidatePath } from "next/cache";
+import { BookingStatus, RecurrenceType, ScheduleScope } from "@prisma/client";
+import { fromZonedTime } from "date-fns-tz";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { requireAdminSession } from "@/lib/auth/admin-auth";
 import { recordAuditLog } from "@/lib/db/audit";
+import { SALON_CONFIG } from "@/lib/config/salon";
 
 const actionSchema = z.discriminatedUnion("action", [
   z.object({
@@ -181,14 +184,42 @@ export async function POST(req: NextRequest) {
       : await prisma.holiday.create({
           data: { date, name: data.name, isClosed: true },
         });
+
+    const dayStartUtc = fromZonedTime(`${data.dateStr}T00:00:00`, SALON_CONFIG.timezone);
+    const dayEndUtc = fromZonedTime(`${data.dateStr}T23:59:59`, SALON_CONFIG.timezone);
+    const affectedBookings = await prisma.booking.findMany({
+      where: {
+        startTime: { gte: dayStartUtc, lte: dayEndUtc },
+        status: { in: [BookingStatus.PENDING_APPROVAL, BookingStatus.CONFIRMED] },
+      },
+      include: { customer: { select: { name: true } } },
+      orderBy: { startTime: "asc" },
+    });
+
     await recordAuditLog({
       actorUserId: admin.id,
+      actorEmail: admin.email,
       action: "DECLARE_HOLIDAY",
       entityType: "Holiday",
       entityId: holiday.id,
       after: { dateStr: data.dateStr, name: data.name },
     });
-    return NextResponse.json({ ok: true, holiday });
+
+    revalidatePath("/");
+    revalidatePath("/book");
+    revalidatePath("/admin");
+
+    return NextResponse.json({
+      ok: true,
+      holiday,
+      affectedBookingsCount: affectedBookings.length,
+      affectedBookings: affectedBookings.map((b) => ({
+        id: b.id,
+        reference: b.reference,
+        customerName: b.customer.name,
+        startTime: b.startTime,
+      })),
+    });
   }
 
   return NextResponse.json({ error: "Unsupported action" }, { status: 400 });

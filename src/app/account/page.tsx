@@ -42,6 +42,8 @@ export default async function AccountPage() {
         endTime: b.endTime.toISOString(),
         totalDurationMinutes: b.totalDurationMinutes,
         totalPriceCents: b.totalPriceCents,
+        notes: b.notes,
+        internalNotes: b.internalNotes,
         staff: b.staff,
         items: b.items,
       })),

@@ -60,7 +60,9 @@ export function OwnerLoginForm() {
             <div className="relative">
               <Input
                 id="owner-password"
+                name="password"
                 type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter password"

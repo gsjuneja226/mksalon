@@ -86,6 +86,8 @@ export function BookingWizard({
   const [loadingSlots, setLoadingSlots] = React.useState(false);
   const [selectedSlot, setSelectedSlot] = React.useState<AvailableSlot | null>(null);
   const [customer, setCustomer] = React.useState<CustomerInfo | null>(initialCustomer);
+  const [phoneInput, setPhoneInput] = React.useState(initialCustomer?.phone || "");
+  const [savingPhone, setSavingPhone] = React.useState(false);
   const [notes, setNotes] = React.useState(prefillNotes || "");
 
   // Step 4: Per-booking OTP
@@ -151,6 +153,7 @@ export function BookingWizard({
 
   React.useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
+    setError("");
   }, [step]);
 
   React.useEffect(() => {
@@ -642,7 +645,10 @@ export function BookingWizard({
                     const res = await fetch("/api/account");
                     if (res.ok) {
                       const json = (await res.json()) as { customer: CustomerInfo };
-                      if (json.customer) setCustomer(json.customer);
+                      if (json.customer) {
+                        setCustomer(json.customer);
+                        setPhoneInput(json.customer.phone || "");
+                      }
                     }
                   }}
                 />
@@ -652,6 +658,7 @@ export function BookingWizard({
                   defaultEmail={prefillEmail}
                   onSuccess={(c) => {
                     setCustomer(c);
+                    setPhoneInput(c.phone || "");
                   }}
                 />
               )}
@@ -663,7 +670,18 @@ export function BookingWizard({
                   <p className="text-sm font-medium text-brand">{customer.name}</p>
                   <p className="text-xs text-text-muted">{customer.email}</p>
                 </div>
-                <Badge variant="success">Email verified</Badge>
+                <Badge variant="success">Signed in</Badge>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="booking-phone">Phone number (so the salon can reach you)</Label>
+                <Input
+                  id="booking-phone"
+                  type="tel"
+                  value={phoneInput}
+                  onChange={(e) => setPhoneInput(e.target.value)}
+                  placeholder="(614) 555-0123"
+                />
               </div>
 
               <div className="space-y-1.5">
@@ -680,8 +698,26 @@ export function BookingWizard({
                 <Button type="button" variant="secondary" onClick={() => setStep(2)}>
                   Back
                 </Button>
-                <Button type="button" variant="primary" onClick={() => setStep(4)}>
-                  Review &amp; verify booking
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={savingPhone}
+                  onClick={async () => {
+                    const trimmed = phoneInput.trim();
+                    if (trimmed && trimmed !== (customer.phone || "")) {
+                      setSavingPhone(true);
+                      await fetch("/api/account", {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ name: customer.name, phone: trimmed }),
+                      }).catch(() => {});
+                      setCustomer((prev) => (prev ? { ...prev, phone: trimmed } : prev));
+                      setSavingPhone(false);
+                    }
+                    setStep(4);
+                  }}
+                >
+                  {savingPhone ? "Saving..." : "Review & submit"}
                 </Button>
               </div>
             </Card>
@@ -872,7 +908,9 @@ export function BookingWizard({
 
           <div className="flex flex-wrap gap-3">
             <a
-              href={`/api/bookings/${confirmation.id}/ics`}
+              href={`/api/bookings/${confirmation.id}/ics${
+                confirmation.manageToken ? `?token=${confirmation.manageToken}` : ""
+              }`}
               className={cn(buttonVariants({ variant: "primary", size: "md" }))}
             >
               Add to calendar (.ics)

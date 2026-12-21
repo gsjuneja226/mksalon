@@ -107,6 +107,15 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  let validOwnerId: string | null = null;
+  if (admin.id && admin.id !== "env-owner" && admin.id !== "owner") {
+    const exists = await prisma.user.findUnique({
+      where: { id: admin.id },
+      select: { id: true },
+    });
+    if (exists) validOwnerId = exists.id;
+  }
+
   const created = await prisma.storeStatus.create({
     data: {
       mode: parsed.data.mode,
@@ -115,12 +124,12 @@ export async function POST(req: NextRequest) {
       waitMinutes: parsed.data.waitMinutes ?? null,
       autoRevertAt,
       reopensAt,
-      setByUserId: admin.id,
+      setByUserId: validOwnerId,
     },
   });
 
   await recordAuditLog({
-    actorUserId: admin.id,
+    actorUserId: validOwnerId,
     actorEmail: admin.email,
     action: "STORE_STATUS_UPDATE",
     entityType: "StoreStatus",
@@ -131,6 +140,7 @@ export async function POST(req: NextRequest) {
 
   revalidatePath("/");
   revalidatePath("/book");
+  revalidatePath("/admin");
 
   return NextResponse.json({
     ok: true,

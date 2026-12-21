@@ -1,4 +1,6 @@
 import * as React from "react";
+import { BookingStatus } from "@prisma/client";
+import { prisma } from "@/lib/db/prisma";
 import { requireAdminSession } from "@/lib/auth/admin-auth";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { OwnerLoginForm } from "@/components/admin/owner-login-form";
@@ -16,6 +18,10 @@ export default async function AdminLayout({
     return <OwnerLoginForm />;
   }
 
+  const pendingCount = await prisma.booking
+    .count({ where: { status: BookingStatus.PENDING_APPROVAL } })
+    .catch(() => 0);
+
   return (
     <AdminShell
       user={{
@@ -23,6 +29,7 @@ export default async function AdminLayout({
         email: owner.email,
         role: owner.role,
       }}
+      pendingCount={pendingCount}
     >
       {children}
     </AdminShell>

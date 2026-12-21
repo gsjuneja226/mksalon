@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { BookingStatus } from "@prisma/client";
 import { formatInTimeZone } from "date-fns-tz";
 import { z } from "zod";
@@ -58,6 +59,36 @@ export async function PATCH(
   const { action, reason, proposedStartTimeIso, newStartTimeIso, newStaffId } = parsed.data;
   const tz = SALON_CONFIG.timezone;
   let updated = booking;
+  let emailSent: boolean | null = null;
+
+  // Validate state transitions to prevent accidental double-actions or double strikes
+  if (action === "APPROVE" || action === "DECLINE") {
+    if (booking.status !== BookingStatus.PENDING_APPROVAL) {
+      return NextResponse.json(
+        { error: `Cannot ${action.toLowerCase()} a booking that is already ${booking.status.replace(/_/g, " ")}.` },
+        { status: 409 }
+      );
+    }
+  }
+  if (action === "COMPLETE" || action === "NO_SHOW") {
+    if (booking.status !== BookingStatus.CONFIRMED) {
+      return NextResponse.json(
+        { error: `Only booked appointments can be marked ${action === "NO_SHOW" ? "no-show" : "completed"}.` },
+        { status: 409 }
+      );
+    }
+  }
+  if (action === "CANCEL") {
+    if (
+      booking.status !== BookingStatus.CONFIRMED &&
+      booking.status !== BookingStatus.PENDING_APPROVAL
+    ) {
+      return NextResponse.json(
+        { error: `This booking is already ${booking.status.replace(/_/g, " ")}.` },
+        { status: 409 }
+      );
+    }
+  }
 
   if (action === "APPROVE") {
     updated = await prisma.booking.update({
@@ -65,38 +96,38 @@ export async function PATCH(
       data: { status: BookingStatus.CONFIRMED, pendingExpiresAt: null },
       include: { customer: true, staff: true, items: true },
     });
-    await sendLoggedEmail({
+    emailSent = await sendLoggedEmail({
       to: updated.customer.email,
       template: "booking_approved",
-      subject: `Appointment approved (${updated.reference}) · ${SALON_CONFIG.name}`,
+      subject: `Booked! Your appointment (${updated.reference}) · ${SALON_CONFIG.name}`,
       relatedBookingId: updated.id,
       html: buildBookingEmailHtml({
-        heading: "Your appointment is confirmed",
-        intro: "Great news — your requested time has been approved.",
+        heading: "Your appointment is booked",
+        intro: "Great news — your requested time has been approved by the salon.",
         reference: updated.reference,
         servicesLabel: updated.items.map((i) => i.serviceNameSnapshot).join(" + "),
-        dateTimeLabel: formatInTimeZone(updated.startTime, tz, "EEE, MMM d, yyyy 'at' h:mm a"),
-        staffLabel: updated.staff?.name || "Available specialist",
+        dateTimeLabel: `${formatInTimeZone(updated.startTime, tz, "EEE, MMM d, yyyy 'at' h:mm a")} – ${formatInTimeZone(updated.endTime, tz, "h:mm a")} (${updated.totalDurationMinutes} min)`,
+        staffLabel: updated.staff?.name || "MK Salon & Spa",
       }),
     });
   } else if (action === "DECLINE") {
     updated = await prisma.booking.update({
       where: { id },
-      data: { status: BookingStatus.DECLINED, internalNotes: reason || null },
+      data: { status: BookingStatus.DECLINED, internalNotes: reason?.trim() || null },
       include: { customer: true, staff: true, items: true },
     });
-    await sendLoggedEmail({
+    emailSent = await sendLoggedEmail({
       to: updated.customer.email,
       template: "booking_declined",
-      subject: `Update on your booking request (${updated.reference}) · ${SALON_CONFIG.name}`,
+      subject: `Request rejected (${updated.reference}) · ${SALON_CONFIG.name}`,
       relatedBookingId: updated.id,
       html: buildBookingEmailHtml({
-        heading: "We could not accommodate that time",
-        intro: reason || "Please select another open time online or call us.",
+        heading: "Your booking request was declined",
+        intro: reason?.trim() || "We could not accommodate that time. Please pick another time online or call us.",
         reference: updated.reference,
         servicesLabel: updated.items.map((i) => i.serviceNameSnapshot).join(" + "),
         dateTimeLabel: formatInTimeZone(updated.startTime, tz, "EEE, MMM d, yyyy 'at' h:mm a"),
-        staffLabel: updated.staff?.name || "Available specialist",
+        staffLabel: updated.staff?.name || "MK Salon & Spa",
       }),
     });
   } else if (action === "PROPOSE_TIME" && proposedStartTimeIso) {
@@ -118,23 +149,40 @@ export async function PATCH(
       include: { customer: true, staff: true, items: true },
     });
   } else if (action === "NO_SHOW") {
-    updated = await prisma.booking.update({
-      where: { id },
-      data: { status: BookingStatus.NO_SHOW },
-      include: { customer: true, staff: true, items: true },
-    });
-    await prisma.customer.update({
-      where: { id: booking.customerId },
-      data: { strikes: { increment: 1 } },
+    updated = await prisma.$transaction(async (tx) => {
+      const u = await tx.booking.update({
+        where: { id },
+        data: { status: BookingStatus.NO_SHOW },
+        include: { customer: true, staff: true, items: true },
+      });
+      await tx.customer.update({
+        where: { id: booking.customerId },
+        data: { strikes: { increment: 1 } },
+      });
+      return u;
     });
   } else if (action === "CANCEL") {
     updated = await prisma.booking.update({
       where: { id },
-      data: { status: BookingStatus.CANCELLED_BY_ADMIN, internalNotes: reason || null },
+      data: { status: BookingStatus.CANCELLED_BY_ADMIN, internalNotes: reason?.trim() || null },
       include: { customer: true, staff: true, items: true },
     });
     const dateStr = formatInTimeZone(booking.startTime, tz, "yyyy-MM-dd");
     await notifyNextWaitlistCustomer(new Date(`${dateStr}T00:00:00.000Z`)).catch(() => {});
+    emailSent = await sendLoggedEmail({
+      to: updated.customer.email,
+      template: "booking_cancelled_admin",
+      subject: `Appointment cancelled (${updated.reference}) · ${SALON_CONFIG.name}`,
+      relatedBookingId: updated.id,
+      html: buildBookingEmailHtml({
+        heading: "Your appointment was cancelled",
+        intro: reason?.trim() || "Please call the salon or request a new time online.",
+        reference: updated.reference,
+        servicesLabel: updated.items.map((i) => i.serviceNameSnapshot).join(" + "),
+        dateTimeLabel: formatInTimeZone(updated.startTime, tz, "EEE, MMM d, yyyy 'at' h:mm a"),
+        staffLabel: updated.staff?.name || "MK Salon & Spa",
+      }),
+    });
   } else if (action === "RESCHEDULE" && newStartTimeIso) {
     const newStart = new Date(newStartTimeIso);
     const newEnd = new Date(newStart.getTime() + booking.totalDurationMinutes * 60 * 1000);
@@ -160,5 +208,10 @@ export async function PATCH(
     after: { status: updated.status, startTime: updated.startTime },
   });
 
-  return NextResponse.json({ ok: true, booking: updated });
+  revalidatePath("/");
+  revalidatePath("/admin");
+  revalidatePath("/admin/appointments");
+  revalidatePath("/account");
+
+  return NextResponse.json({ ok: true, booking: updated, emailSent });
 }

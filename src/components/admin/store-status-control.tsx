@@ -128,12 +128,23 @@ export function StoreStatusControl({
         name: holidayName.trim() || "Closed for Holiday",
       }),
     });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      error?: string;
+      affectedBookingsCount?: number;
+    };
     setSaving(false);
     if (!res.ok) {
-      setFeedback("Could not declare holiday.");
+      setFeedback(data.error || "Could not declare holiday.");
       return;
     }
-    setFeedback(`Holiday declared for ${holidayDate} (${holidayName.trim() || "Closed"}).`);
+    const extra =
+      data.affectedBookingsCount && data.affectedBookingsCount > 0
+        ? ` Warning: ${data.affectedBookingsCount} existing booking(s) on this date.`
+        : "";
+    setFeedback(
+      `Holiday declared for ${holidayDate} (${holidayName.trim() || "Closed"}).${extra}`
+    );
     router.refresh();
   }
 

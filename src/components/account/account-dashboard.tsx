@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, Calendar } from "lucide-react";
+import { Calendar, LogOut, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { CustomerOtpLogin } from "@/components/auth/customer-otp-login";
 import {
   ClerkCustomerLogoutButton,
@@ -12,6 +12,8 @@ import {
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { cn, formatCurrency, formatDuration } from "@/lib/utils";
 
 interface BookingRow {
@@ -22,6 +24,8 @@ interface BookingRow {
   endTime: string;
   totalDurationMinutes: number;
   totalPriceCents: number;
+  notes?: string | null;
+  internalNotes?: string | null;
   staff: { id: string; name: string } | null;
   items: { id: string; serviceNameSnapshot: string }[];
 }
@@ -39,42 +43,6 @@ interface AccountData {
   bookings: BookingRow[];
 }
 
-const DEMO_ACCOUNT_DATA: AccountData = {
-  customer: {
-    id: "demo-customer-1",
-    email: "claire.bennett@example.com",
-    name: "Claire Bennett (Demo)",
-    phone: "(614) 555-0148",
-    verifiedEmail: true,
-    strikes: 0,
-    blocked: false,
-  },
-  bookings: [
-    {
-      id: "demo-bk-1",
-      reference: "MK-2026-1042",
-      status: "CONFIRMED",
-      startTime: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
-      endTime: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000 + 60 * 60 * 1000).toISOString(),
-      totalDurationMinutes: 60,
-      totalPriceCents: 7700,
-      staff: { id: "staff-mikky", name: "Mikky Kaur" },
-      items: [{ id: "item-1", serviceNameSnapshot: "Eyebrow Lamination + Tint" }],
-    },
-    {
-      id: "demo-bk-2",
-      reference: "MK-2026-1018",
-      status: "COMPLETED",
-      startTime: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString(),
-      endTime: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000 + 60 * 60 * 1000).toISOString(),
-      totalDurationMinutes: 60,
-      totalPriceCents: 11100,
-      staff: { id: "staff-mikky", name: "Mikky Kaur" },
-      items: [{ id: "item-2", serviceNameSnapshot: "Hydra-Facial" }],
-    },
-  ],
-};
-
 function getBookingStatusDisplay(status: string): {
   label: string;
   variant: "success" | "warning" | "danger" | "default";
@@ -88,12 +56,37 @@ function getBookingStatusDisplay(status: string): {
       return { label: "Request Rejected", variant: "danger" };
     case "COMPLETED":
       return { label: "Completed", variant: "default" };
+    case "NO_SHOW":
+      return { label: "No-show", variant: "danger" };
     case "CANCELLED_BY_CUSTOMER":
     case "CANCELLED_BY_ADMIN":
       return { label: "Cancelled", variant: "default" };
     default:
       return { label: status.replace(/_/g, " "), variant: "default" };
   }
+}
+
+function formatVisitWindow(startIso: string, endIso: string) {
+  const start = new Date(startIso);
+  const end = new Date(endIso);
+  const datePart = start.toLocaleDateString("en-US", {
+    timeZone: "America/New_York",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  const startTime = start.toLocaleTimeString("en-US", {
+    timeZone: "America/New_York",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const endTime = end.toLocaleTimeString("en-US", {
+    timeZone: "America/New_York",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return `${datePart} · ${startTime} – ${endTime}`;
 }
 
 export function AccountDashboard({
@@ -105,13 +98,32 @@ export function AccountDashboard({
 }) {
   const router = useRouter();
   const [data, setData] = React.useState<AccountData | null>(initialData);
+  const [refreshing, setRefreshing] = React.useState(false);
+
+  // Profile editor
+  const [editingProfile, setEditingProfile] = React.useState(false);
+  const [profileName, setProfileName] = React.useState(initialData?.customer.name || "");
+  const [profilePhone, setProfilePhone] = React.useState(initialData?.customer.phone || "");
+  const [savingProfile, setSavingProfile] = React.useState(false);
+  const [profileMsg, setProfileMsg] = React.useState<{ text: string; isError?: boolean } | null>(null);
+
+  // Account deletion confirm
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
 
   const refreshAccount = React.useCallback(async () => {
-    const res = await fetch("/api/account");
-    if (res.ok) {
-      const json = (await res.json()) as AccountData;
-      setData(json);
-      router.refresh();
+    setRefreshing(true);
+    try {
+      const res = await fetch("/api/account");
+      if (res.ok) {
+        const json = (await res.json()) as AccountData;
+        setData(json);
+        setProfileName(json.customer.name);
+        setProfilePhone(json.customer.phone || "");
+        router.refresh();
+      }
+    } finally {
+      setRefreshing(false);
     }
   }, [router]);
 
@@ -121,16 +133,73 @@ export function AccountDashboard({
     router.refresh();
   }
 
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingProfile(true);
+    setProfileMsg(null);
+    try {
+      const res = await fetch("/api/account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: profileName.trim(),
+          phone: profilePhone.trim(),
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        customer?: { name: string; phone: string | null };
+      };
+      if (!res.ok || !json.customer) {
+        setProfileMsg({ text: json.error || "Could not save profile.", isError: true });
+        return;
+      }
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              customer: {
+                ...prev.customer,
+                name: json.customer!.name,
+                phone: json.customer!.phone,
+              },
+            }
+          : prev
+      );
+      setEditingProfile(false);
+      setProfileMsg({ text: "Profile updated." });
+    } catch {
+      setProfileMsg({ text: "Network error saving profile.", isError: true });
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  async function handleDeleteAccount() {
+    setDeleting(true);
+    try {
+      const res = await fetch("/api/account", { method: "DELETE" });
+      if (res.ok) {
+        setData(null);
+        router.refresh();
+      }
+    } finally {
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  }
+
   if (!data) {
     return (
       <div className="mx-auto max-w-xl">
         <Card tone="white" className="p-6 sm:p-10 space-y-6">
-          <div className="space-y-2 text-center sm:text-left">
+          <div className="space-y-2 text-center">
             <h1 className="font-display text-3xl font-medium text-text sm:text-4xl">
               Sign in or create an account
             </h1>
             <p className="text-sm text-text-muted">
-              View upcoming visits, booking approval status, and reschedule or cancel appointments.
+              Track your appointment approval status, view past visits, and keep your contact info up to date.
             </p>
           </div>
           {clerkEnabled ? (
@@ -142,45 +211,51 @@ export function AccountDashboard({
               }}
             />
           )}
-          <div className="border-t border-border pt-4 flex items-center justify-between gap-3">
-            <span className="text-xs text-text-muted">Preview the member portal:</span>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => setData(DEMO_ACCOUNT_DATA)}
-            >
-              Open Dummy Account
-            </Button>
-          </div>
         </Card>
       </div>
     );
   }
 
   const now = new Date();
-  const upcoming = data.bookings.filter(
-    (b) =>
-      new Date(b.startTime) >= now &&
-      !["CANCELLED_BY_CUSTOMER", "CANCELLED_BY_ADMIN", "DECLINED", "EXPIRED"].includes(b.status)
+  const pending = data.bookings.filter((b) => b.status === "PENDING_APPROVAL");
+  const upcomingBooked = data.bookings.filter(
+    (b) => b.status === "CONFIRMED" && new Date(b.endTime) >= now
   );
-  const past = data.bookings.filter((b) => !upcoming.some((u) => u.id === b.id));
+  const past = data.bookings.filter(
+    (b) =>
+      !pending.some((p) => p.id === b.id) &&
+      !upcomingBooked.some((u) => u.id === b.id)
+  );
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
+    <div className="mx-auto max-w-4xl space-y-7">
+      {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="font-display text-3xl font-medium text-text sm:text-5xl">
+          <h1 className="font-display text-3xl font-medium text-text sm:text-4xl">
             {data.customer.name}
           </h1>
-          <p className="mt-1 text-sm text-text-muted">{data.customer.email}</p>
+          <p className="mt-0.5 text-sm text-text-muted">
+            {data.customer.email}
+            {data.customer.phone ? ` · ${data.customer.phone}` : ""}
+          </p>
         </div>
-        <div className="flex flex-wrap gap-2.5">
-          <Link href="/book" className={cn(buttonVariants({ variant: "primary", size: "md" }))}>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={refreshing}
+            onClick={() => void refreshAccount()}
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
+            <span>Refresh</span>
+          </Button>
+          <Link href="/book" className={cn(buttonVariants({ variant: "primary", size: "sm" }))}>
             <Calendar className="h-4 w-4" aria-hidden="true" />
-            <span>Book appointment</span>
+            <span>Book</span>
           </Link>
-          {clerkEnabled && !data.customer.id.startsWith("demo-") ? (
+          {clerkEnabled ? (
             <ClerkCustomerLogoutButton
               onLoggedOut={() => {
                 setData(null);
@@ -188,7 +263,7 @@ export function AccountDashboard({
               }}
             />
           ) : (
-            <Button variant="secondary" size="md" onClick={handleLogout}>
+            <Button variant="secondary" size="sm" onClick={handleLogout}>
               <LogOut className="h-4 w-4" aria-hidden="true" />
               <span>Log out</span>
             </Button>
@@ -196,86 +271,232 @@ export function AccountDashboard({
         </div>
       </div>
 
-      <section className="space-y-4">
-        <h2 className="font-display text-2xl font-medium text-text sm:text-3xl">
+      {/* Inline Profile Card */}
+      <Card tone="soft" className="p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-semibold text-brand">Contact details</p>
+            {!data.customer.phone && !editingProfile && (
+              <p className="text-xs text-warning">
+                Add your phone number so the salon can call you if needed.
+              </p>
+            )}
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setEditingProfile((p) => !p);
+              setProfileName(data.customer.name);
+              setProfilePhone(data.customer.phone || "");
+              setProfileMsg(null);
+            }}
+          >
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{editingProfile ? "Cancel" : "Edit profile"}</span>
+          </Button>
+        </div>
+
+        {profileMsg && (
+          <p
+            className={cn(
+              "text-xs font-medium",
+              profileMsg.isError ? "text-danger" : "text-success"
+            )}
+          >
+            {profileMsg.text}
+          </p>
+        )}
+
+        {editingProfile && (
+          <form onSubmit={handleSaveProfile} className="grid gap-3 pt-1 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="acct-name" className="text-xs">Full name</Label>
+              <Input
+                id="acct-name"
+                required
+                value={profileName}
+                onChange={(e) => setProfileName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="acct-phone" className="text-xs">Phone number</Label>
+              <Input
+                id="acct-phone"
+                type="tel"
+                placeholder="(614) 555-0123"
+                value={profilePhone}
+                onChange={(e) => setProfilePhone(e.target.value)}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <Button type="submit" variant="primary" size="sm" disabled={savingProfile}>
+                {savingProfile ? "Saving..." : "Save details"}
+              </Button>
+            </div>
+          </form>
+        )}
+      </Card>
+
+      {/* Pending Requests */}
+      {pending.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="font-display text-2xl font-medium text-text">
+            Pending salon approval
+          </h2>
+          <div className="space-y-3">
+            {pending.map((b) => (
+              <Card
+                key={b.id}
+                tone="white"
+                className="border-warning/40 bg-warning/5 p-4 sm:p-5 space-y-1.5"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="warning">Pending Approval</Badge>
+                  <span className="text-xs font-mono text-text-muted">{b.reference}</span>
+                </div>
+                <p className="font-display text-xl font-medium text-text">
+                  {b.items.map((i) => i.serviceNameSnapshot).join(" + ")}
+                </p>
+                <p className="text-xs text-text-muted sm:text-sm">
+                  {formatVisitWindow(b.startTime, b.endTime)} ·{" "}
+                  {formatDuration(b.totalDurationMinutes)} · {formatCurrency(b.totalPriceCents)} (pay in salon)
+                </p>
+                <p className="text-xs text-text-muted">
+                  Your status will update to <strong>Booked</strong> once the salon approves this request.
+                </p>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Upcoming Booked */}
+      <section className="space-y-3">
+        <h2 className="font-display text-2xl font-medium text-text">
           Upcoming appointments
         </h2>
-        {upcoming.length === 0 ? (
-          <Card tone="soft" className="p-6 text-sm text-text-muted">
-            You have no upcoming appointments.{" "}
-            <Link href="/book" className="font-medium text-text underline underline-offset-4">
-              Book your next visit
+        {upcomingBooked.length === 0 ? (
+          <Card tone="soft" className="p-5 text-sm text-text-muted">
+            No confirmed upcoming appointments yet.{" "}
+            <Link href="/book" className="font-medium text-brand underline underline-offset-4">
+              Request an appointment
             </Link>
             .
           </Card>
         ) : (
           <div className="space-y-3">
-            {upcoming.map((b) => (
+            {upcomingBooked.map((b) => (
               <Card
                 key={b.id}
                 tone="white"
-                className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center"
+                className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center sm:p-5"
               >
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="success">Booked</Badge>
                     <span className="text-xs font-mono text-text-muted">{b.reference}</span>
-                    {(() => {
-                      const st = getBookingStatusDisplay(b.status);
-                      return <Badge variant={st.variant}>{st.label}</Badge>;
-                    })()}
                   </div>
-                  <p className="font-display text-xl font-medium text-text sm:text-2xl">
+                  <p className="font-display text-xl font-medium text-text">
                     {b.items.map((i) => i.serviceNameSnapshot).join(" + ")}
                   </p>
                   <p className="text-xs text-text-muted sm:text-sm">
-                    {new Date(b.startTime).toLocaleString("en-US", {
-                      weekday: "short",
-                      month: "short",
-                      day: "numeric",
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}{" "}
-                    · {formatDuration(b.totalDurationMinutes)} · {formatCurrency(b.totalPriceCents)}
+                    {formatVisitWindow(b.startTime, b.endTime)} ·{" "}
+                    {formatDuration(b.totalDurationMinutes)} · {formatCurrency(b.totalPriceCents)} (pay in salon)
                   </p>
                 </div>
+                <a
+                  href={`/api/bookings/${b.id}/ics`}
+                  className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+                >
+                  Add to calendar
+                </a>
               </Card>
             ))}
           </div>
         )}
+        <p className="text-xs text-text-muted">
+          To change or cancel a request, please call the salon at{" "}
+          <a href="tel:+16148292255" className="font-medium text-brand underline">
+            (614) 829-2255
+          </a>
+          .
+        </p>
       </section>
 
-      <section className="space-y-4">
-        <h2 className="font-display text-2xl font-medium text-text sm:text-3xl">
-          Past &amp; cancelled
+      {/* Past & Rejected */}
+      <section className="space-y-3">
+        <h2 className="font-display text-2xl font-medium text-text">
+          Past &amp; rejected
         </h2>
         {past.length === 0 ? (
           <p className="text-sm text-text-muted">No past appointments yet.</p>
         ) : (
-          <div className="space-y-3">
-            {past.map((b) => (
-              <Card key={b.id} tone="soft" className="flex items-center justify-between gap-4 p-4 sm:p-5">
-                <div>
-                  <p className="text-sm font-medium text-text">
-                    {b.items.map((i) => i.serviceNameSnapshot).join(" + ")}
-                  </p>
-                  <p className="text-xs text-text-muted">
-                    {new Date(b.startTime).toLocaleDateString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}{" "}
-                    · {b.reference}
-                  </p>
-                </div>
-                {(() => {
-                  const st = getBookingStatusDisplay(b.status);
-                  return <Badge variant={st.variant}>{st.label}</Badge>;
-                })()}
-              </Card>
-            ))}
+          <div className="space-y-2.5">
+            {past.map((b) => {
+              const st = getBookingStatusDisplay(b.status);
+              return (
+                <Card
+                  key={b.id}
+                  tone="soft"
+                  className="flex flex-col justify-between gap-2 p-4 sm:flex-row sm:items-center"
+                >
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-medium text-text">
+                      {b.items.map((i) => i.serviceNameSnapshot).join(" + ")}
+                    </p>
+                    <p className="text-xs text-text-muted">
+                      {formatVisitWindow(b.startTime, b.endTime)} · {b.reference}
+                    </p>
+                    {b.status === "DECLINED" && b.internalNotes && (
+                      <p className="text-xs text-danger">Note: {b.internalNotes}</p>
+                    )}
+                  </div>
+                  <Badge variant={st.variant}>{st.label}</Badge>
+                </Card>
+              );
+            })}
           </div>
         )}
       </section>
+
+      {/* Privacy / Data Deletion */}
+      <div className="border-t border-border pt-5">
+        {!confirmDelete ? (
+          <button
+            type="button"
+            onClick={() => setConfirmDelete(true)}
+            className="inline-flex items-center gap-1.5 text-xs text-text-muted hover:text-danger cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Delete my account data</span>
+          </button>
+        ) : (
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-danger/30 bg-danger/5 p-3.5 text-xs">
+            <span className="text-text">
+              This permanently removes your personal details from MK Salon &amp; Spa. Continue?
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="destructive"
+              disabled={deleting}
+              onClick={() => void handleDeleteAccount()}
+            >
+              {deleting ? "Deleting..." : "Yes, delete"}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setConfirmDelete(false)}
+            >
+              Cancel
+            </Button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

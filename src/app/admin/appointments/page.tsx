@@ -1,39 +1,42 @@
 import { prisma } from "@/lib/db/prisma";
-import { requireAdminSession } from "@/lib/auth/admin-auth";
 import { AppointmentsManager } from "@/components/admin/appointments-manager";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminAppointmentsPage() {
-  const admin = await requireAdminSession();
-
-  const [bookings, services, staffList] = await Promise.all([
+  const [bookings, services] = await Promise.all([
     prisma.booking.findMany({
-      where:
-        admin?.role === "STAFF" && admin.staffId
-          ? { staffId: admin.staffId }
-          : undefined,
       include: {
-        customer: { select: { name: true, email: true } },
-        staff: { select: { id: true, name: true } },
+        customer: { select: { name: true, email: true, phone: true } },
         items: { select: { serviceNameSnapshot: true } },
       },
-      orderBy: { startTime: "desc" },
-      take: 100,
+      orderBy: [{ status: "asc" }, { startTime: "desc" }],
+      take: 150,
     }),
-    prisma.service.findMany({ where: { active: true }, select: { id: true, name: true } }),
-    prisma.staff.findMany({ where: { active: true }, select: { id: true, name: true } }),
+    prisma.service.findMany({
+      where: { active: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, durationMinutes: true },
+    }),
   ]);
 
   return (
     <AppointmentsManager
       initialBookings={bookings.map((b) => ({
-        ...b,
+        id: b.id,
+        reference: b.reference,
+        status: b.status,
+        source: b.source,
         startTime: b.startTime.toISOString(),
         endTime: b.endTime.toISOString(),
+        totalDurationMinutes: b.totalDurationMinutes,
+        totalPriceCents: b.totalPriceCents,
+        notes: b.notes,
+        internalNotes: b.internalNotes,
+        customer: b.customer,
+        items: b.items,
       }))}
       services={services}
-      staffList={staffList}
     />
   );
 }
