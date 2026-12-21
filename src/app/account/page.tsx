@@ -50,7 +50,10 @@ export default async function AccountPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
-      <AccountDashboard initialData={initialData} />
+      <AccountDashboard
+        initialData={initialData}
+        clerkEnabled={Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY)}
+      />
     </div>
   );
 }

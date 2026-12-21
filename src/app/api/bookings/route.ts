@@ -4,7 +4,7 @@ import { BookingSource, BookingStatus, OtpPurpose, Prisma } from "@prisma/client
 import { formatInTimeZone } from "date-fns-tz";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
-import { getCurrentCustomer } from "@/lib/auth/customer-session";
+import { getCurrentCustomer, isClerkCustomerSession } from "@/lib/auth/customer-session";
 import { hashBookingDraft, verifyEmailOtp } from "@/lib/security/otp";
 import { getDayAvailabilityFromDb } from "@/lib/availability/loader";
 import { SALON_CONFIG } from "@/lib/config/salon";
@@ -15,7 +15,7 @@ const createBookingSchema = z.object({
   staffId: z.string().nullable(),
   startTimeIso: z.string().datetime(),
   notes: z.string().max(600).optional(),
-  otpCode: z.string().trim().length(6, "Enter the 6-digit booking verification code"),
+  otpCode: z.string().trim().min(1).max(32).optional(),
   idempotencyKey: z.string().min(8).max(120),
 });
 
@@ -75,17 +75,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Verify per-booking OTP bound to this exact draft
-    const draftHash = hashBookingDraft({ serviceIds, staffId, startTimeIso });
-    const otpResult = await verifyEmailOtp({
-      email: customer.email,
-      code: otpCode,
-      purpose: OtpPurpose.BOOKING,
-      bookingDraftHash: draftHash,
-    });
+    // Verify per-booking OTP unless customer is authenticated via Clerk
+    const clerkVerified = await isClerkCustomerSession();
+    if (!clerkVerified) {
+      if (!otpCode || otpCode.length !== 6) {
+        return NextResponse.json(
+          { error: "Enter the 6-digit booking verification code" },
+          { status: 400 }
+        );
+      }
+      const draftHash = hashBookingDraft({ serviceIds, staffId, startTimeIso });
+      const otpResult = await verifyEmailOtp({
+        email: customer.email,
+        code: otpCode,
+        purpose: OtpPurpose.BOOKING,
+        bookingDraftHash: draftHash,
+      });
 
-    if (!otpResult.ok) {
-      return NextResponse.json({ error: otpResult.error }, { status: 400 });
+      if (!otpResult.ok) {
+        return NextResponse.json({ error: otpResult.error }, { status: 400 });
+      }
     }
 
     const services = await prisma.service.findMany({

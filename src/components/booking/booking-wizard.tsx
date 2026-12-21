@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Check, Calendar, Clock, Sparkles, AlertCircle } from "lucide-react";
 import { CustomerOtpLogin } from "@/components/auth/customer-otp-login";
+import { ClerkCustomerSignIn } from "@/components/auth/clerk-customer-auth";
 import { OtpInput } from "@/components/auth/otp-input";
 import { StoreStatusChip } from "@/components/brand/store-status-chip";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -63,6 +64,7 @@ export function BookingWizard({
   preselectedServiceSlug,
   prefillEmail,
   prefillNotes,
+  clerkEnabled = false,
 }: {
   services: DemoService[];
   storeStatus: PublicStoreStatus;
@@ -70,6 +72,7 @@ export function BookingWizard({
   preselectedServiceSlug?: string;
   prefillEmail?: string;
   prefillNotes?: string;
+  clerkEnabled?: boolean;
 }) {
   const [step, setStep] = React.useState<1 | 2 | 3 | 4 | 5>(1);
   const [activeCategory, setActiveCategory] = React.useState<string>(() => {
@@ -289,9 +292,9 @@ export function BookingWizard({
     }
   }
 
-  async function handleConfirmBooking(e: React.FormEvent) {
-    e.preventDefault();
-    if (!selectedSlot || bookingCode.length !== 6) return;
+  async function handleConfirmBooking(e?: React.FormEvent) {
+    if (e) e.preventDefault();
+    if (!selectedSlot || (!clerkEnabled && bookingCode.length !== 6)) return;
     setConfirming(true);
     setError("");
 
@@ -304,7 +307,7 @@ export function BookingWizard({
           staffId: null,
           startTimeIso: selectedSlot.startTimeIso,
           notes,
-          otpCode: bookingCode,
+          otpCode: clerkEnabled ? "CLERK_VERIFIED" : bookingCode,
           idempotencyKey,
         }),
       });
@@ -638,15 +641,29 @@ export function BookingWizard({
           {!customer ? (
             <Card tone="white" className="p-4 sm:p-7 space-y-4">
               <p className="text-sm text-text-muted">
-                Verify your email with a quick 6-digit code to reserve your appointment.
+                {clerkEnabled
+                  ? "Sign in or create an account to reserve your appointment."
+                  : "Verify your email with a quick 6-digit code to reserve your appointment."}
               </p>
-              <CustomerOtpLogin
-                requireName
-                defaultEmail={prefillEmail}
-                onSuccess={(c) => {
-                  setCustomer(c);
-                }}
-              />
+              {clerkEnabled ? (
+                <ClerkCustomerSignIn
+                  onSignedIn={async () => {
+                    const res = await fetch("/api/account");
+                    if (res.ok) {
+                      const json = (await res.json()) as { customer: CustomerInfo };
+                      if (json.customer) setCustomer(json.customer);
+                    }
+                  }}
+                />
+              ) : (
+                <CustomerOtpLogin
+                  requireName
+                  defaultEmail={prefillEmail}
+                  onSuccess={(c) => {
+                    setCustomer(c);
+                  }}
+                />
+              )}
             </Card>
           ) : (
             <Card tone="white" className="p-4 sm:p-7 space-y-4 sm:space-y-5">
@@ -711,58 +728,92 @@ export function BookingWizard({
           </Card>
 
           <Card tone="white" className="p-6 sm:p-7 space-y-5">
-            <div className="space-y-1">
-              <h2 className="font-display text-2xl font-medium text-brand">
-                Final email verification
-              </h2>
-              <p className="text-sm text-text-muted">
-                We send a fresh 6-digit code to <strong>{customer.email}</strong> before confirming every appointment.
-              </p>
-            </div>
-
-            {!bookingCodeSent ? (
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="lg"
-                  disabled={sendingCode}
-                  onClick={handleSendBookingOtp}
-                >
-                  {sendingCode ? "Sending code..." : "Send verification code"}
-                </Button>
-                <Button type="button" variant="secondary" onClick={() => setStep(3)}>
-                  Back
-                </Button>
-              </div>
-            ) : (
-              <form onSubmit={handleConfirmBooking} className="space-y-5">
-                <OtpInput value={bookingCode} onChange={setBookingCode} disabled={confirming} />
+            {clerkEnabled ? (
+              <div className="space-y-4">
+                <div className="space-y-1">
+                  <h2 className="font-display text-2xl font-medium text-brand">
+                    Ready to submit request
+                  </h2>
+                  <p className="text-sm text-text-muted">
+                    Signed in as <strong>{customer.email}</strong>. Tap below to send your appointment request to the salon.
+                  </p>
+                </div>
                 {error && (
                   <p role="alert" className="text-sm text-danger">
                     {error}
                   </p>
                 )}
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    size="lg"
-                    disabled={confirming || bookingCode.length < 6}
-                  >
-                    {confirming ? "Confirming..." : "Confirm booking"}
-                  </Button>
+                <div className="flex flex-wrap gap-3">
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={cooldown > 0 || sendingCode}
-                    onClick={handleSendBookingOtp}
+                    variant="primary"
+                    size="lg"
+                    disabled={confirming}
+                    onClick={() => void handleConfirmBooking()}
                   >
-                    {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
+                    {confirming ? "Submitting..." : "Confirm booking request"}
+                  </Button>
+                  <Button type="button" variant="secondary" onClick={() => setStep(3)}>
+                    Back
                   </Button>
                 </div>
-              </form>
+              </div>
+            ) : (
+              <>
+                <div className="space-y-1">
+                  <h2 className="font-display text-2xl font-medium text-brand">
+                    Final email verification
+                  </h2>
+                  <p className="text-sm text-text-muted">
+                    We send a fresh 6-digit code to <strong>{customer.email}</strong> before confirming every appointment.
+                  </p>
+                </div>
+
+                {!bookingCodeSent ? (
+                  <div className="flex flex-wrap gap-3">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="lg"
+                      disabled={sendingCode}
+                      onClick={handleSendBookingOtp}
+                    >
+                      {sendingCode ? "Sending code..." : "Send verification code"}
+                    </Button>
+                    <Button type="button" variant="secondary" onClick={() => setStep(3)}>
+                      Back
+                    </Button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleConfirmBooking} className="space-y-5">
+                    <OtpInput value={bookingCode} onChange={setBookingCode} disabled={confirming} />
+                    {error && (
+                      <p role="alert" className="text-sm text-danger">
+                        {error}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        size="lg"
+                        disabled={confirming || bookingCode.length < 6}
+                      >
+                        {confirming ? "Confirming..." : "Confirm booking"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={cooldown > 0 || sendingCode}
+                        onClick={handleSendBookingOtp}
+                      >
+                        {cooldown > 0 ? `Resend in ${cooldown}s` : "Resend code"}
+                      </Button>
+                    </div>
+                  </form>
+                )}
+              </>
             )}
           </Card>
         </div>

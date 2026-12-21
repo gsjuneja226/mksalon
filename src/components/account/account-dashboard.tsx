@@ -5,6 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut, Calendar } from "lucide-react";
 import { CustomerOtpLogin } from "@/components/auth/customer-otp-login";
+import {
+  ClerkCustomerLogoutButton,
+  ClerkCustomerSignIn,
+} from "@/components/auth/clerk-customer-auth";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -92,17 +96,24 @@ function getBookingStatusDisplay(status: string): {
   }
 }
 
-export function AccountDashboard({ initialData }: { initialData: AccountData | null }) {
+export function AccountDashboard({
+  initialData,
+  clerkEnabled = false,
+}: {
+  initialData: AccountData | null;
+  clerkEnabled?: boolean;
+}) {
   const router = useRouter();
   const [data, setData] = React.useState<AccountData | null>(initialData);
 
-  async function refreshAccount() {
+  const refreshAccount = React.useCallback(async () => {
     const res = await fetch("/api/account");
     if (res.ok) {
       const json = (await res.json()) as AccountData;
       setData(json);
+      router.refresh();
     }
-  }
+  }, [router]);
 
   async function handleLogout() {
     await fetch("/api/auth/customer/logout", { method: "POST" });
@@ -114,19 +125,23 @@ export function AccountDashboard({ initialData }: { initialData: AccountData | n
     return (
       <div className="mx-auto max-w-xl">
         <Card tone="white" className="p-6 sm:p-10 space-y-6">
-          <div className="space-y-2">
+          <div className="space-y-2 text-center sm:text-left">
             <h1 className="font-display text-3xl font-medium text-text sm:text-4xl">
-              Sign in to your account
+              Sign in or create an account
             </h1>
             <p className="text-sm text-text-muted">
-              View upcoming visits, reschedule or cancel appointments with a one-time email code.
+              View upcoming visits, booking approval status, and reschedule or cancel appointments.
             </p>
           </div>
-          <CustomerOtpLogin
-            onSuccess={() => {
-              void refreshAccount();
-            }}
-          />
+          {clerkEnabled ? (
+            <ClerkCustomerSignIn onSignedIn={() => void refreshAccount()} />
+          ) : (
+            <CustomerOtpLogin
+              onSuccess={() => {
+                void refreshAccount();
+              }}
+            />
+          )}
           <div className="border-t border-border pt-4 flex items-center justify-between gap-3">
             <span className="text-xs text-text-muted">Preview the member portal:</span>
             <Button
@@ -165,10 +180,19 @@ export function AccountDashboard({ initialData }: { initialData: AccountData | n
             <Calendar className="h-4 w-4" aria-hidden="true" />
             <span>Book appointment</span>
           </Link>
-          <Button variant="secondary" size="md" onClick={handleLogout}>
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            <span>Log out</span>
-          </Button>
+          {clerkEnabled && !data.customer.id.startsWith("demo-") ? (
+            <ClerkCustomerLogoutButton
+              onLoggedOut={() => {
+                setData(null);
+                router.refresh();
+              }}
+            />
+          ) : (
+            <Button variant="secondary" size="md" onClick={handleLogout}>
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <span>Log out</span>
+            </Button>
+          )}
         </div>
       </div>
 

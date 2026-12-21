@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Jost } from "next/font/google";
+import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
 import { SALON_CONFIG } from "@/lib/config/salon";
 import { DEMO_STORE_STATUS } from "@/lib/data/demo-seed";
@@ -40,7 +41,9 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return (
+  const hasClerk = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
+
+  const content = (
     <html lang="en" className={`${cormorant.variable} ${jost.variable}`}>
       <body className="min-h-screen flex flex-col bg-background text-foreground antialiased">
         <ScrollToTop />
@@ -56,4 +59,6 @@ export default function RootLayout({
       </body>
     </html>
   );
+
+  return hasClerk ? <ClerkProvider>{content}</ClerkProvider> : content;
 }

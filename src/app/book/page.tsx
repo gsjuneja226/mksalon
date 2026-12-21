@@ -43,6 +43,7 @@ export default async function BookPage({
         preselectedServiceSlug={service}
         prefillEmail={email}
         prefillNotes={notes}
+        clerkEnabled={Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY)}
       />
     </div>
   );

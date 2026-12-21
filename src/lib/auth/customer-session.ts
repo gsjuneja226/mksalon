@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
+import { auth as clerkAuth, currentUser } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/db/prisma";
 
 const COOKIE_NAME = "mk_customer_session";
@@ -39,8 +40,66 @@ export async function createCustomerSession(params: {
   });
 }
 
+export async function isClerkCustomerSession(): Promise<boolean> {
+  if (!process.env.CLERK_SECRET_KEY || !process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+    return false;
+  }
+  try {
+    const { userId } = await clerkAuth();
+    return Boolean(userId);
+  } catch {
+    return false;
+  }
+}
+
 export async function getCurrentCustomer() {
   try {
+    if (process.env.CLERK_SECRET_KEY && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+      const { userId } = await clerkAuth();
+      if (userId) {
+        const user = await currentUser();
+        const email = (
+          user?.primaryEmailAddress?.emailAddress ||
+          user?.emailAddresses?.[0]?.emailAddress
+        )
+          ?.trim()
+          .toLowerCase();
+
+        if (email) {
+          const fullName =
+            [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim() ||
+            user?.username ||
+            email.split("@")[0];
+
+          const existing = await prisma.customer.findUnique({ where: { email } });
+          if (existing && !existing.deletedAt) {
+            if (!existing.verifiedEmail || (fullName && existing.name !== fullName)) {
+              return await prisma.customer.update({
+                where: { id: existing.id },
+                data: {
+                  verifiedEmail: true,
+                  verifiedAt: existing.verifiedAt ?? new Date(),
+                  ...(fullName ? { name: fullName } : {}),
+                },
+              });
+            }
+            return existing;
+          }
+
+          if (!existing) {
+            return await prisma.customer.create({
+              data: {
+                email,
+                name: fullName,
+                verifiedEmail: true,
+                verifiedAt: new Date(),
+              },
+            });
+          }
+        }
+      }
+    }
+
     const cookieStore = await cookies();
     const rawToken = cookieStore.get(COOKIE_NAME)?.value;
     if (!rawToken) return null;
