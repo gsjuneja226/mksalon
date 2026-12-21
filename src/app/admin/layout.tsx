@@ -18,9 +18,19 @@ export default async function AdminLayout({
     return <OwnerLoginForm />;
   }
 
-  const pendingCount = await prisma.booking
-    .count({ where: { status: BookingStatus.PENDING_APPROVAL } })
-    .catch(() => 0);
+  const [pendingCount, upcomingCount] = await Promise.all([
+    prisma.booking
+      .count({ where: { status: BookingStatus.PENDING_APPROVAL } })
+      .catch(() => 0),
+    prisma.booking
+      .count({
+        where: {
+          status: BookingStatus.CONFIRMED,
+          endTime: { gt: new Date() },
+        },
+      })
+      .catch(() => 0),
+  ]);
 
   return (
     <AdminShell
@@ -30,6 +40,7 @@ export default async function AdminLayout({
         role: owner.role,
       }}
       pendingCount={pendingCount}
+      upcomingCount={upcomingCount}
     >
       {children}
     </AdminShell>

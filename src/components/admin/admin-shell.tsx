@@ -3,17 +3,19 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, ClipboardList, LogOut } from "lucide-react";
+import { LayoutDashboard, ClipboardList, CalendarClock, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/brand/logo";
 
 export function AdminShell({
   user,
   pendingCount = 0,
+  upcomingCount = 0,
   children,
 }: {
   user: { name: string; email: string; role: "OWNER" | "STAFF" };
   pendingCount?: number;
+  upcomingCount?: number;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -27,12 +29,20 @@ export function AdminShell({
   }
 
   const navItems = [
-    { href: "/admin", label: "Dashboard", icon: LayoutDashboard, badge: 0 },
+    { href: "/admin", label: "Dashboard", icon: LayoutDashboard, badge: 0, badgeTone: "warning" as const },
+    {
+      href: "/admin/upcoming",
+      label: "Upcoming",
+      icon: CalendarClock,
+      badge: upcomingCount,
+      badgeTone: "success" as const,
+    },
     {
       href: "/admin/appointments",
       label: "Manage Appointments",
       icon: ClipboardList,
       badge: pendingCount,
+      badgeTone: "warning" as const,
     },
   ];
 
@@ -81,7 +91,11 @@ export function AdminShell({
                   <span
                     className={cn(
                       "rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                      active ? "bg-white text-brand" : "bg-warning/20 text-text"
+                      active
+                        ? "bg-white text-brand"
+                        : item.badgeTone === "success"
+                          ? "bg-success/15 text-success"
+                          : "bg-warning/20 text-text"
                     )}
                   >
                     {item.badge}
