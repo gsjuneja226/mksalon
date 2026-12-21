@@ -90,7 +90,10 @@ export async function getDayAvailabilityFromDb(params: {
     staffList: staffList.map((st) => ({
       id: st.id,
       name: st.name,
-      qualifiedServiceIds: st.services.map((x) => x.serviceId),
+      qualifiedServiceIds:
+        st.services.length > 0
+          ? st.services.map((x) => x.serviceId)
+          : serviceIds,
     })),
     workingHours: workingHours.map((w) => ({
       scope: w.scope === "STAFF" ? "STAFF" : "STORE",
