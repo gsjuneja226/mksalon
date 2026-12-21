@@ -238,14 +238,6 @@ export function AccountDashboard({
                     · {formatDuration(b.totalDurationMinutes)} · {formatCurrency(b.totalPriceCents)}
                   </p>
                 </div>
-                {!b.id.startsWith("demo-") && (
-                  <Link
-                    href={`/book/manage/${b.id}`}
-                    className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
-                  >
-                    Manage
-                  </Link>
-                )}
               </Card>
             ))}
           </div>

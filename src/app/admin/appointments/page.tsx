@@ -30,6 +30,7 @@ export default async function AdminAppointmentsPage() {
       initialBookings={bookings.map((b) => ({
         ...b,
         startTime: b.startTime.toISOString(),
+        endTime: b.endTime.toISOString(),
       }))}
       services={services}
       staffList={staffList}

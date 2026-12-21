@@ -16,6 +16,8 @@ interface BookingItem {
   status: string;
   source: string;
   startTime: string;
+  endTime: string;
+  totalDurationMinutes: number;
   totalPriceCents: number;
   customer: { name: string; email: string };
   staff: { id: string; name: string } | null;
@@ -241,12 +243,28 @@ export function AppointmentsManager({
                   <p className="text-xs text-text-muted">{formatCurrency(b.totalPriceCents)}</p>
                 </td>
                 <td className="px-4 py-3 text-xs">
-                  {new Date(b.startTime).toLocaleString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })}
+                  <p className="font-medium text-text">
+                    {new Date(b.startTime).toLocaleDateString("en-US", {
+                      timeZone: "America/New_York",
+                      month: "short",
+                      day: "numeric",
+                    })}{" "}
+                    ·{" "}
+                    {new Date(b.startTime).toLocaleTimeString("en-US", {
+                      timeZone: "America/New_York",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}{" "}
+                    –{" "}
+                    {new Date(b.endTime).toLocaleTimeString("en-US", {
+                      timeZone: "America/New_York",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </p>
+                  <p className="text-[11px] text-text-muted">
+                    {b.totalDurationMinutes} min
+                  </p>
                 </td>
                 <td className="px-4 py-3 text-xs">{b.staff?.name || "—"}</td>
                 <td className="px-4 py-3">

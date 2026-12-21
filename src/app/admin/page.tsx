@@ -27,6 +27,8 @@ export default async function AdminDashboardPage() {
     id: string;
     status: string;
     startTime: Date;
+    endTime: Date;
+    totalDurationMinutes: number;
     totalPriceCents: number;
     customer: { name: string };
     staff: { name: string } | null;
@@ -70,6 +72,8 @@ export default async function AdminDashboardPage() {
         id: "demo-1",
         status: "CONFIRMED",
         startTime: new Date(),
+        endTime: new Date(Date.now() + 60 * 60 * 1000),
+        totalDurationMinutes: 60,
         totalPriceCents: 7700,
         customer: { name: "Claire Bennett (Demo)" },
         staff: { name: "Mikky Kaur" },
@@ -163,10 +167,18 @@ export default async function AdminDashboardPage() {
                     </p>
                     <p className="text-xs text-text-muted">
                       {b.startTime.toLocaleTimeString("en-US", {
+                        timeZone: "America/New_York",
                         hour: "numeric",
                         minute: "2-digit",
                       })}{" "}
-                      · {b.staff?.name || "Unassigned"} · {formatCurrency(b.totalPriceCents)}
+                      –{" "}
+                      {b.endTime.toLocaleTimeString("en-US", {
+                        timeZone: "America/New_York",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}{" "}
+                      ({b.totalDurationMinutes} min) · {b.staff?.name || "Unassigned"} ·{" "}
+                      {formatCurrency(b.totalPriceCents)}
                     </p>
                   </div>
                   <Badge variant={b.status === "CONFIRMED" ? "success" : "warning"}>

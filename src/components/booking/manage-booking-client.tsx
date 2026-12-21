@@ -6,10 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { cn, formatCurrency, formatDuration } from "@/lib/utils";
-import type { AvailableSlot, DayAvailabilityResult } from "@/lib/availability/engine";
 
 interface ManageBookingProps {
   booking: {
@@ -32,75 +29,9 @@ interface ManageBookingProps {
 export function ManageBookingClient({ booking, token }: ManageBookingProps) {
   const router = useRouter();
   const [status, setStatus] = React.useState(booking.status);
-  const [rescheduleOpen, setRescheduleOpen] = React.useState(false);
-  const [dateStr, setDateStr] = React.useState(() => new Date().toISOString().slice(0, 10));
-  const [slots, setSlots] = React.useState<AvailableSlot[]>([]);
-  const [selectedSlot, setSelectedSlot] = React.useState<AvailableSlot | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [message, setMessage] = React.useState("");
-  const [error, setError] = React.useState("");
-
-  async function loadSlots(targetDate: string) {
-    setLoading(true);
-    setError("");
-    const params = new URLSearchParams({
-      date: targetDate,
-      serviceIds: booking.serviceIds.join(","),
-    });
-    const res = await fetch(`/api/availability?${params.toString()}`);
-    const data = (await res.json()) as DayAvailabilityResult;
-    setSlots(data.slots || []);
-    setSelectedSlot(null);
-    setLoading(false);
-  }
-
-  async function handleCancel() {
-    setLoading(true);
-    setError("");
-    const res = await fetch(`/api/bookings/${booking.id}/manage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "CANCEL", token }),
-    });
-    const data = (await res.json()) as { ok?: boolean; error?: string; lateCancel?: boolean };
-    setLoading(false);
-    if (!res.ok) {
-      setError(data.error || "Unable to cancel booking.");
-      return;
-    }
-    setStatus("CANCELLED_BY_CUSTOMER");
-    setMessage(
-      data.lateCancel
-        ? "Appointment cancelled (noted as a late cancellation within 24 hours)."
-        : "Your appointment has been cancelled."
-    );
-    router.refresh();
-  }
-
-  async function handleReschedule() {
-    if (!selectedSlot) return;
-    setLoading(true);
-    setError("");
-    const res = await fetch(`/api/bookings/${booking.id}/manage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "RESCHEDULE",
-        startTimeIso: selectedSlot.startTimeIso,
-        token,
-      }),
-    });
-    const data = (await res.json()) as { ok?: boolean; error?: string };
-    setLoading(false);
-    if (!res.ok) {
-      setError(data.error || "Unable to reschedule.");
-      return;
-    }
-    setRescheduleOpen(false);
-    setStatus("CONFIRMED");
-    setMessage("Your appointment has been rescheduled.");
-    router.refresh();
-  }
+  const [error] = React.useState("");
 
   async function handleAcceptProposal() {
     setLoading(true);
@@ -171,80 +102,18 @@ export function ManageBookingClient({ booking, token }: ManageBookingProps) {
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
 
       {!isCancelled && (
-        <div className="flex flex-wrap gap-3">
-          <a
-            href={`/api/bookings/${booking.id}/ics`}
-            className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
-          >
-            Add to calendar (.ics)
-          </a>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              const next = !rescheduleOpen;
-              setRescheduleOpen(next);
-              if (next) void loadSlots(dateStr);
-            }}
-          >
-            Reschedule
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="text-danger hover:bg-danger/10"
-            disabled={loading}
-            onClick={handleCancel}
-          >
-            Cancel appointment
-          </Button>
-        </div>
-      )}
-
-      {rescheduleOpen && !isCancelled && (
-        <div className="space-y-4 border-t border-border pt-5">
-          <div className="max-w-xs space-y-1.5">
-            <Label htmlFor="resched-date">Choose a new date</Label>
-            <Input
-              id="resched-date"
-              type="date"
-              value={dateStr}
-              onChange={(e) => {
-                setDateStr(e.target.value);
-                void loadSlots(e.target.value);
-              }}
-            />
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-3">
+            <a
+              href={`/api/bookings/${booking.id}/ics`}
+              className={cn(buttonVariants({ variant: "secondary", size: "sm" }))}
+            >
+              Add to calendar (.ics)
+            </a>
           </div>
-          {loading ? (
-            <p className="text-xs text-text-muted">Loading times...</p>
-          ) : slots.length === 0 ? (
-            <p className="text-xs text-text-muted">No open slots on this date.</p>
-          ) : (
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-              {slots.map((s) => (
-                <button
-                  key={s.startTimeIso}
-                  type="button"
-                  onClick={() => setSelectedSlot(s)}
-                  className={cn(
-                    "rounded-xl border px-3 py-2 text-xs font-medium cursor-pointer",
-                    selectedSlot?.startTimeIso === s.startTimeIso
-                      ? "border-brand bg-brand text-white"
-                      : "border-border bg-background text-brand"
-                  )}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          )}
-          {selectedSlot && (
-            <Button type="button" variant="primary" size="sm" onClick={handleReschedule} disabled={loading}>
-              Confirm new time ({selectedSlot.label})
-            </Button>
-          )}
+          <p className="text-xs text-text-muted">
+            Booking requests are confirmed by the salon. To request any change, please call us at (614) 829-2255.
+          </p>
         </div>
       )}
 

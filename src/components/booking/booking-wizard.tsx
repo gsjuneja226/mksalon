@@ -877,15 +877,7 @@ export function BookingWizard({
             >
               Add to calendar (.ics)
             </a>
-            <Link
-              href={`/book/manage/${confirmation.id}${
-                confirmation.manageToken ? `?token=${confirmation.manageToken}` : ""
-              }`}
-              className={cn(buttonVariants({ variant: "secondary", size: "md" }))}
-            >
-              Manage / reschedule
-            </Link>
-            <Link href="/account" className={cn(buttonVariants({ variant: "ghost", size: "md" }))}>
+            <Link href="/account" className={cn(buttonVariants({ variant: "secondary", size: "md" }))}>
               My account
             </Link>
           </div>
