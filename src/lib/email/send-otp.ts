@@ -1,27 +1,16 @@
 import { OtpPurpose } from "@prisma/client";
 import { SALON_CONFIG } from "@/lib/config/salon";
+import { sendMail } from "./mailer";
 
 export async function sendOtpEmail(
   email: string,
   code: string,
   purpose: OtpPurpose
 ): Promise<void> {
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM || `${SALON_CONFIG.name} <hello@mksalonandspa.com>`;
   const subject =
     purpose === OtpPurpose.LOGIN
       ? `Your sign-in code: ${code} · ${SALON_CONFIG.name}`
       : `Confirm your appointment: ${code} · ${SALON_CONFIG.name}`;
-
-  if (!apiKey) {
-    if (process.env.NODE_ENV !== "production") {
-      console.log(
-        `\n[DEV EMAIL OTP] Purpose=${purpose} To=${email} Code=${code} (expires in 10 min)\n`
-      );
-      return;
-    }
-    throw new Error("Email provider (RESEND_API_KEY) is not configured.");
-  }
 
   const html = `
     <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; color: #121616; background: #ffffff;">
@@ -41,22 +30,10 @@ export async function sendOtpEmail(
     </div>
   `;
 
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from,
-      to: [email],
-      subject,
-      html,
-    }),
+  await sendMail({
+    to: email,
+    subject,
+    html,
+    devLogNote: `OTP=${code}`,
   });
-
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Resend failed: ${errText}`);
-  }
 }

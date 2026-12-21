@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { NotificationStatus, WaitlistStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { SALON_CONFIG } from "@/lib/config/salon";
+import { sendMail } from "./mailer";
 
 export async function sendLoggedEmail(params: {
   to: string;
@@ -22,36 +23,13 @@ export async function sendLoggedEmail(params: {
     },
   });
 
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM || `${SALON_CONFIG.name} <hello@mksalonandspa.com>`;
-
   try {
-    if (!apiKey) {
-      if (process.env.NODE_ENV !== "production") {
-        console.log(
-          `\n[DEV EMAIL] Template=${params.template} To=${params.to} Subject="${params.subject}"\n`
-        );
-      } else {
-        throw new Error("RESEND_API_KEY missing in production");
-      }
-    } else {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from,
-          to: [params.to],
-          subject: params.subject,
-          html: params.html,
-        }),
-      });
-      if (!res.ok) {
-        throw new Error(await res.text());
-      }
-    }
+    await sendMail({
+      to: params.to,
+      subject: params.subject,
+      html: params.html,
+      devLogNote: `Template=${params.template}`,
+    });
 
     await prisma.notificationLog.update({
       where: { id: log.id },
