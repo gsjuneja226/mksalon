@@ -6,7 +6,6 @@ import { requireAdminSession } from "@/lib/auth/admin-auth";
 import { SALON_CONFIG } from "@/lib/config/salon";
 import { StoreStatusControl } from "@/components/admin/store-status-control";
 import { PendingRequestsPanel } from "@/components/admin/pending-requests-panel";
-import { OwnerPasswordCard } from "@/components/admin/owner-password-card";
 import { BookingsChart } from "@/components/admin/bookings-chart";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -57,7 +56,6 @@ export default async function AdminDashboardPage() {
     weekBookings,
     wiRows,
     noShowCount,
-    onlineInUseNow,
   ] = await Promise.all([
     prisma.storeStatus.findFirst({ orderBy: { updatedAt: "desc" } }),
     prisma.booking.findMany({
@@ -85,13 +83,6 @@ export default async function AdminDashboardPage() {
       orderBy: { createdAt: "asc" },
     }),
     prisma.booking.count({ where: { status: BookingStatus.NO_SHOW } }),
-    prisma.booking.count({
-      where: {
-        startTime: { lte: now },
-        endTime: { gt: now },
-        status: { in: [BookingStatus.CONFIRMED, BookingStatus.PENDING_APPROVAL] },
-      },
-    }),
   ]);
 
   const activeWalkIns = wiRows
@@ -169,16 +160,9 @@ export default async function AdminDashboardPage() {
         }))}
       />
 
-      {/* 2. Live 4-station occupancy, Stop bookings & Declare Holiday */}
+      {/* 2. Simple Pause / Resume Online Bookings */}
       {admin?.role === "OWNER" && (
-        <StoreStatusControl
-          initialMode={storeStatus?.mode || "OPEN"}
-          initialMessage={storeStatus?.message || null}
-          initialWaitMinutes={storeStatus?.waitMinutes || null}
-          initialOccupiedSlots={storeStatus?.occupiedSlots ?? 0}
-          onlineInUseNow={onlineInUseNow}
-          initialWalkIns={activeWalkIns}
-        />
+        <StoreStatusControl initialMode={storeStatus?.mode || "OPEN"} />
       )}
 
       {/* 3. Key numbers */}
@@ -255,9 +239,6 @@ export default async function AdminDashboardPage() {
           <BookingsChart data={chartData} />
         </Card>
       </div>
-
-      {/* 5. Change owner password securely */}
-      <OwnerPasswordCard />
     </div>
   );
 }

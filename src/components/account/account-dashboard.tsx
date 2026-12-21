@@ -487,8 +487,8 @@ export function AccountDashboard({
         )}
         <p className="text-xs text-text-muted">
           To change or cancel a request, please call the salon at{" "}
-          <a href="tel:+16148292255" className="font-medium text-brand underline">
-            (614) 829-2255
+          <a href="tel:+19096418116" className="font-medium text-brand underline">
+            +1 (909) 641-8116
           </a>
           .
         </p>

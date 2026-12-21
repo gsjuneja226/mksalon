@@ -23,8 +23,8 @@ export const SALON_CONFIG = {
     isDemo: false,
   },
   phone: {
-    display: "(614) 829-2255",
-    href: "tel:+16148292255",
+    display: "+1 (909) 641-8116",
+    href: "tel:+19096418116",
     isDemo: false,
   },
   email: {

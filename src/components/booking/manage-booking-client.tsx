@@ -112,7 +112,7 @@ export function ManageBookingClient({ booking, token }: ManageBookingProps) {
             </a>
           </div>
           <p className="text-xs text-text-muted">
-            Booking requests are confirmed by the salon. To request any change, please call us at (614) 829-2255.
+            Booking requests are confirmed by the salon. To request any change, please call us at +1 (909) 641-8116.
           </p>
         </div>
       )}
