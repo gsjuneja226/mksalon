@@ -7,8 +7,8 @@ import type { PublicStoreStatus } from "@/lib/data/demo-seed";
 export function SiteFooter({ status }: { status: PublicStoreStatus }) {
   return (
     <footer className="border-t border-border bg-[#F5F4F0] text-text pb-24 md:pb-10">
-      <div className="mx-auto max-w-6xl px-4 pt-8 pb-6 sm:px-6 sm:pt-14 sm:pb-10 lg:px-8">
-        <div className="grid gap-6 sm:gap-10 md:grid-cols-2 lg:grid-cols-12">
+      <div className="mx-auto max-w-6xl px-4 pt-14 pb-10 sm:px-6 lg:px-8">
+        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-12">
           {/* Left column: Logo, Get in touch, circular social buttons */}
           <div className="space-y-5 lg:col-span-4">
             <Logo href="/" />
@@ -195,7 +195,7 @@ export function SiteFooter({ status }: { status: PublicStoreStatus }) {
           </div>
         </div>
 
-        <div className="mt-7 flex flex-col items-start justify-between gap-3 border-t border-border pt-6 text-xs text-text-muted sm:mt-12 sm:flex-row sm:items-center">
+        <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-border pt-6 text-xs text-text-muted sm:flex-row sm:items-center">
           <div>
             <p className="font-medium text-text">{SALON_CONFIG.name}</p>
             <p>

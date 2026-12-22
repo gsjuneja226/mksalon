@@ -26,11 +26,11 @@ export function Logo({
   const isLight = variant === "light";
 
   const content = (
-    <span className={cn("inline-flex items-center gap-2 sm:gap-3 group", className)}>
+    <span className={cn("inline-flex items-center gap-3 group", className)}>
       {!imageError ? (
         <span
           className={cn(
-            "relative h-9 w-9 sm:h-12 sm:w-12 shrink-0 overflow-hidden rounded-full flex items-center justify-center",
+            "relative h-12 w-12 shrink-0 overflow-hidden rounded-full flex items-center justify-center",
             isLight ? "bg-white/95 p-0.5" : "bg-transparent"
           )}
         >
@@ -39,7 +39,7 @@ export function Logo({
             alt="MK Salon & Spa"
             width={48}
             height={48}
-            className="h-9 w-9 sm:h-12 sm:w-12 object-contain"
+            className="h-12 w-12 object-contain"
             onError={() => setImageError(true)}
             priority
           />

@@ -71,9 +71,9 @@ export function HeroSlider() {
         }
         touchStartX.current = null;
       }}
-      className="mx-auto max-w-6xl pb-2 sm:px-6 sm:pb-4 lg:px-8 lg:pt-3 lg:pb-6"
+      className="mx-auto max-w-6xl pb-4 sm:px-6 lg:px-8 lg:pt-3 lg:pb-6"
     >
-      <div className="relative h-[200px] w-full overflow-hidden rounded-none border-y border-border bg-surface-soft sm:h-[360px] sm:border lg:h-[440px]">
+      <div className="relative h-[280px] w-full overflow-hidden rounded-none border-y border-border bg-surface-soft sm:h-[380px] sm:border lg:h-[460px]">
         {/* Horizontal sliding track */}
         <div
           className="flex h-full w-full transition-transform duration-700 ease-out"
@@ -97,8 +97,8 @@ export function HeroSlider() {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
 
         {/* Small bottom-left title */}
-        <div className="pointer-events-none absolute bottom-3 left-3.5 z-20 sm:bottom-6 sm:left-6">
-          <h1 className="font-display text-xl font-medium text-white drop-shadow sm:text-4xl">
+        <div className="pointer-events-none absolute bottom-4 left-4 z-20 sm:bottom-6 sm:left-6">
+          <h1 className="font-display text-2xl font-medium text-white drop-shadow sm:text-4xl">
             {SLIDES[index].title}
           </h1>
         </div>

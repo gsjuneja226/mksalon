@@ -10,10 +10,10 @@ import { cn } from "@/lib/utils";
  */
 export function VisitAndBookSection() {
   return (
-    <section className="bg-surface-soft/80 py-4 sm:py-10">
+    <section className="bg-surface-soft/80 py-8 sm:py-12">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <Card tone="white" className="p-3.5 sm:p-7">
-          <div className="grid gap-4 sm:gap-6 lg:grid-cols-12">
+        <Card tone="white" className="p-4 sm:p-7">
+          <div className="grid gap-6 lg:grid-cols-12">
             {/* Left: Contact & Hours */}
             <div className="space-y-4 lg:col-span-5">
               <div>
@@ -61,10 +61,10 @@ export function VisitAndBookSection() {
                   <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
                   <span>Working Hours</span>
                 </h3>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] sm:block sm:space-y-1 sm:text-sm">
+                <dl className="space-y-1 text-xs sm:text-sm">
                   {SALON_CONFIG.weeklyHours.map((h) => (
-                    <div key={h.day} className="flex items-center justify-between gap-2 sm:gap-4">
-                      <dt className="font-medium text-text">{h.day.slice(0, 3)}<span className="hidden sm:inline">{h.day.slice(3)}</span></dt>
+                    <div key={h.day} className="flex items-center justify-between gap-4">
+                      <dt className="font-medium text-text">{h.day}</dt>
                       <dd className="text-text-muted">{h.label}</dd>
                     </div>
                   ))}
@@ -88,7 +88,7 @@ export function VisitAndBookSection() {
 
             {/* Right: Responsive Map */}
             <div className="lg:col-span-7">
-              <div className="relative h-[165px] w-full overflow-hidden rounded-2xl border border-border bg-surface-soft sm:h-[300px]">
+              <div className="relative h-[220px] w-full overflow-hidden rounded-2xl border border-border bg-surface-soft sm:h-[320px]">
                 <iframe
                   title="MK Salon & Spa Pickerington Location Map"
                   src="https://www.openstreetmap.org/export/embed.html?bbox=-82.7465897%2C39.899118%2C-82.7265897%2C39.913118&layer=mapnik&marker=39.906118%2C-82.7365897"
