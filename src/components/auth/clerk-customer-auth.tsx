@@ -31,13 +31,31 @@ export function ClerkCustomerSignIn({
   }
 
   return (
-    <div className="flex justify-center">
+    <div className="flex w-full justify-center">
       <SignIn
         routing="hash"
         forceRedirectUrl={redirectTo}
         fallbackRedirectUrl={redirectTo}
         signUpForceRedirectUrl={redirectTo}
         signUpFallbackRedirectUrl={redirectTo}
+        appearance={{
+          elements: {
+            rootBox: "w-full",
+            cardBox: "w-full shadow-none border-0 bg-transparent",
+            card: "w-full shadow-none border-0 bg-transparent p-0 gap-4",
+            header: "hidden",
+            headerTitle: "hidden",
+            headerSubtitle: "hidden",
+            socialButtonsBlockButton:
+              "rounded-full border border-[#E8E2E0] bg-white hover:bg-[#F5F4F0] h-11 text-sm font-medium text-[#141414] shadow-none",
+            formFieldInput:
+              "rounded-2xl border border-[#E8E2E0] bg-white h-11 text-sm px-4 focus:border-[#141414] focus:ring-0",
+            formButtonPrimary:
+              "rounded-full bg-[#141414] hover:bg-black text-white shadow-none h-11 text-sm font-medium",
+            footer: "bg-transparent border-t border-[#E8E2E0]/70 pt-4 mt-2",
+            footerAction: "bg-transparent",
+          },
+        }}
       />
     </div>
   );

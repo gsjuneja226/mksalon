@@ -250,14 +250,14 @@ export function AccountDashboard({
 
   if (!data) {
     return (
-      <div className="mx-auto max-w-xl">
-        <Card tone="white" className="p-6 sm:p-10 space-y-6">
-          <div className="space-y-2 text-center">
+      <div className="mx-auto max-w-md">
+        <Card tone="white" className="p-5 sm:p-8 space-y-5">
+          <div className="space-y-1.5 text-center">
             <h1 className="font-display text-3xl font-medium text-text sm:text-4xl">
               Sign in or create an account
             </h1>
-            <p className="text-sm text-text-muted">
-              Track your appointment approval status, view past visits, and keep your contact info up to date.
+            <p className="text-xs text-text-muted sm:text-sm">
+              Track your appointment approval status, view past visits, and update your contact info.
             </p>
           </div>
           {clerkEnabled ? (
