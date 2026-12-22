@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCircle2, Phone } from "lucide-react";
+import { Bell, CheckCircle2, MessageSquare, Phone } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -289,13 +289,33 @@ export function UpcomingRemindersPanel({
                     <div className="flex flex-wrap items-center gap-3 pt-0.5 text-xs">
                       <span className="text-text-muted">{item.customerEmail}</span>
                       {item.customerPhone && (
-                        <a
-                          href={`tel:${item.customerPhone.replace(/[^\d+]/g, "")}`}
-                          className="inline-flex items-center gap-1 font-medium text-brand underline underline-offset-2"
-                        >
-                          <Phone className="h-3 w-3" aria-hidden="true" />
-                          {item.customerPhone}
-                        </a>
+                        <>
+                          <a
+                            href={`tel:${item.customerPhone.replace(/[^\d+]/g, "")}`}
+                            className="inline-flex items-center gap-1 font-medium text-brand underline underline-offset-2"
+                          >
+                            <Phone className="h-3 w-3" aria-hidden="true" />
+                            Call {item.customerPhone}
+                          </a>
+                          <a
+                            href={`sms:${item.customerPhone.replace(/[^\d+]/g, "")}?&body=${encodeURIComponent(
+                              `Hi ${item.customerName}, friendly reminder for your ${item.servicesLabel} appointment at MK Salon & Spa on ${start.toLocaleDateString("en-US", {
+                                timeZone: "America/New_York",
+                                weekday: "short",
+                                month: "short",
+                                day: "numeric",
+                              })} at ${start.toLocaleTimeString("en-US", {
+                                timeZone: "America/New_York",
+                                hour: "numeric",
+                                minute: "2-digit",
+                              })}.`
+                            )}`}
+                            className="inline-flex items-center gap-1 font-medium text-brand underline underline-offset-2"
+                          >
+                            <MessageSquare className="h-3 w-3" aria-hidden="true" />
+                            Text
+                          </a>
+                        </>
                       )}
                     </div>
 
@@ -306,20 +326,21 @@ export function UpcomingRemindersPanel({
                     )}
                   </div>
 
-                  <div className="flex shrink-0 flex-wrap gap-1.5">
+                  <div className="grid grid-cols-2 gap-2 pt-1 sm:flex sm:shrink-0 sm:flex-wrap sm:gap-1.5 sm:pt-0">
                     <Button
                       type="button"
                       size="sm"
                       variant={item.lastRemindedAtIso ? "secondary" : "primary"}
                       disabled={busyId === item.id || bulkSending}
                       onClick={() => void sendReminder(item.id)}
+                      className="h-10 w-full sm:h-8 sm:w-auto"
                     >
                       <Bell className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>
                         {busyId === item.id
                           ? "Sending..."
                           : item.lastRemindedAtIso
-                            ? "Resend reminder"
+                            ? "Resend"
                             : "Send reminder"}
                       </span>
                     </Button>
@@ -329,6 +350,7 @@ export function UpcomingRemindersPanel({
                       variant="secondary"
                       disabled={busyId === item.id}
                       onClick={() => void updateStatus(item.id, "COMPLETE")}
+                      className="h-10 w-full sm:h-8 sm:w-auto"
                     >
                       Complete
                     </Button>
@@ -338,6 +360,7 @@ export function UpcomingRemindersPanel({
                       variant="ghost"
                       disabled={busyId === item.id}
                       onClick={() => void updateStatus(item.id, "NO_SHOW")}
+                      className="h-9 w-full border border-border sm:h-8 sm:w-auto sm:border-0"
                     >
                       No-show
                     </Button>
@@ -345,7 +368,7 @@ export function UpcomingRemindersPanel({
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="text-danger"
+                      className="h-9 w-full border border-border text-danger sm:h-8 sm:w-auto sm:border-0"
                       disabled={busyId === item.id}
                       onClick={() => {
                         setCancellingId(cancellingId === item.id ? null : item.id);

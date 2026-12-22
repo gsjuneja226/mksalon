@@ -252,13 +252,14 @@ export function AppointmentsManager({
             Approve or decline requests, view exact service durations, or add phone/walk-in bookings.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto">
           <Button
             type="button"
             variant="secondary"
             size="sm"
             disabled={refreshing}
             onClick={() => void refreshList()}
+            className="h-10 w-full sm:h-9 sm:w-auto"
           >
             <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
             <span>Refresh</span>
@@ -266,7 +267,7 @@ export function AppointmentsManager({
           <a
             href="/api/admin/bookings?format=csv"
             download="mk-bookings-export.csv"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-background px-3.5 text-xs font-medium text-brand hover:bg-surface-soft"
+            className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full border border-border bg-background px-3 text-xs font-medium text-brand hover:bg-surface-soft sm:h-9 sm:w-auto"
           >
             <Download className="h-3.5 w-3.5" />
             <span>CSV</span>
@@ -276,9 +277,10 @@ export function AppointmentsManager({
             variant="primary"
             size="sm"
             onClick={() => setShowManual((p) => !p)}
+            className="h-10 w-full sm:h-9 sm:w-auto"
           >
             <Plus className="h-4 w-4" />
-            <span>Add booking</span>
+            <span>Add</span>
           </Button>
         </div>
       </div>
@@ -466,7 +468,7 @@ export function AppointmentsManager({
                     )}
                   </div>
 
-                  <div className="flex shrink-0 flex-wrap gap-2">
+                  <div className="grid grid-cols-2 gap-2 pt-1 sm:flex sm:shrink-0 sm:flex-wrap sm:pt-0">
                     {isPending && (
                       <>
                         <Button
@@ -474,6 +476,7 @@ export function AppointmentsManager({
                           variant="primary"
                           disabled={busyId === b.id}
                           onClick={() => void runAction(b.id, "APPROVE")}
+                          className="h-10 w-full sm:h-8 sm:w-auto"
                         >
                           <Check className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Approve</span>
@@ -486,6 +489,7 @@ export function AppointmentsManager({
                             setDecliningId(decliningId === b.id ? null : b.id);
                             setDeclineReason("");
                           }}
+                          className="h-10 w-full sm:h-8 sm:w-auto"
                         >
                           <X className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>Decline</span>
@@ -498,6 +502,7 @@ export function AppointmentsManager({
                           size="sm"
                           variant="primary"
                           disabled={busyId === b.id}
+                          className="h-10 w-full sm:h-8 sm:w-auto"
                           onClick={async () => {
                             setBusyId(b.id);
                             setFeedback(null);
@@ -526,6 +531,7 @@ export function AppointmentsManager({
                           variant="secondary"
                           disabled={busyId === b.id}
                           onClick={() => void runAction(b.id, "COMPLETE")}
+                          className="h-10 w-full sm:h-8 sm:w-auto"
                         >
                           Complete
                         </Button>
@@ -534,13 +540,14 @@ export function AppointmentsManager({
                           variant="ghost"
                           disabled={busyId === b.id}
                           onClick={() => void runAction(b.id, "NO_SHOW")}
+                          className="h-9 w-full border border-border sm:h-8 sm:w-auto sm:border-0"
                         >
                           No-show
                         </Button>
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="text-danger"
+                          className="h-9 w-full border border-border text-danger sm:h-8 sm:w-auto sm:border-0"
                           disabled={busyId === b.id}
                           onClick={() => {
                             setDecliningId(decliningId === b.id ? null : b.id);

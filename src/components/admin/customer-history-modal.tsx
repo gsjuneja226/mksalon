@@ -138,11 +138,11 @@ export function CustomerHistoryModal({
       aria-modal="true"
       aria-label="Customer history and notes"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 backdrop-blur-xs sm:items-center sm:p-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-[24px] border border-border bg-background p-5 sm:p-6 shadow-2xl space-y-5"
+        className="relative max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-[24px] border border-border bg-background p-5 shadow-2xl space-y-5 sm:rounded-[24px] sm:p-6"
       >
         <button
           type="button"

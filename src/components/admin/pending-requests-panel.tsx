@@ -163,13 +163,14 @@ export function PendingRequestsPanel({
                   )}
                 </div>
 
-                <div className="flex shrink-0 flex-wrap gap-2">
+                <div className="grid grid-cols-2 gap-2 pt-1 sm:flex sm:shrink-0 sm:pt-0">
                   <Button
                     type="button"
                     size="sm"
                     variant="primary"
                     disabled={busyId === item.id}
                     onClick={() => void act(item.id, "APPROVE")}
+                    className="h-10 w-full sm:h-8 sm:w-auto"
                   >
                     <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{busyId === item.id ? "..." : "Approve"}</span>
@@ -183,6 +184,7 @@ export function PendingRequestsPanel({
                       setDecliningId(decliningId === item.id ? null : item.id);
                       setDeclineReason("");
                     }}
+                    className="h-10 w-full sm:h-8 sm:w-auto"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Decline</span>

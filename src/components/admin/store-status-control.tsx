@@ -61,7 +61,7 @@ export function StoreStatusControl({
               : "Open — accepting new booking requests."}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
           {feedback && (
             <span
               className={`text-xs font-medium ${
@@ -77,6 +77,7 @@ export function StoreStatusControl({
             variant={isBookingPaused ? "primary" : "destructive"}
             disabled={saving}
             onClick={() => void toggleBookings()}
+            className="h-10 w-full sm:h-9 sm:w-auto"
           >
             {saving
               ? "Saving..."
