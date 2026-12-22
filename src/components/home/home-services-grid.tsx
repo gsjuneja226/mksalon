@@ -83,14 +83,14 @@ export function HomeServicesGrid({ services }: { services: DemoService[] }) {
       : services.filter((s) => s.categorySlug === selected).slice(0, 7);
 
   return (
-    <div className="space-y-5">
-      {/* Header row matching iPhone screenshot: "Book a service" + right-aligned pill switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-3.5 sm:space-y-5">
+      {/* Header row matching iPhone screenshot: "Book a service" + compact pill switcher */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
         <h2 className="font-display text-2xl font-semibold text-text sm:text-4xl">
           Book a service
         </h2>
 
-        <div className="inline-flex rounded-full border border-border bg-surface-soft p-0.5">
+        <div className="flex flex-wrap gap-1 rounded-2xl border border-border bg-surface-soft p-1 sm:inline-flex sm:rounded-full sm:p-0.5">
           {TABS.map((tab) => {
             const active = selected === tab.slug;
             return (
@@ -99,7 +99,7 @@ export function HomeServicesGrid({ services }: { services: DemoService[] }) {
                 type="button"
                 onClick={() => setSelected(tab.slug)}
                 className={cn(
-                  "rounded-full px-3 py-1 text-xs font-medium transition-all cursor-pointer sm:px-4 sm:py-1.5 sm:text-sm",
+                  "rounded-full px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer sm:px-4 sm:py-1.5 sm:text-sm",
                   active
                     ? "border border-text bg-white text-text shadow-xs"
                     : "text-text-muted hover:text-text"
@@ -113,7 +113,7 @@ export function HomeServicesGrid({ services }: { services: DemoService[] }) {
       </div>
 
       {/* 4-column grid on iPhone & desktop (2 rows of 4, 8th tile = All services ->) */}
-      <div className="grid grid-cols-4 gap-2.5 sm:gap-5">
+      <div className="grid grid-cols-4 gap-2 sm:gap-5">
         {visible.map((srv) => (
           <Link
             key={srv.id}

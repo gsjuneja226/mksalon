@@ -24,8 +24,8 @@ export function HomeGallerySection({ items }: { items: HomeGalleryTile[] }) {
   const [active, setActive] = React.useState<HomeGalleryTile | null>(null);
 
   return (
-    <section className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-12">
-      <div className="text-center space-y-1">
+    <section className="mx-auto max-w-6xl px-4 py-4 sm:px-6 sm:py-8 lg:px-8 lg:py-12">
+      <div className="text-center space-y-0.5">
         <h2 className="font-display text-2xl font-semibold text-text sm:text-4xl">
           Our Gallery
         </h2>
@@ -34,7 +34,7 @@ export function HomeGallerySection({ items }: { items: HomeGalleryTile[] }) {
         </p>
       </div>
 
-      <div className="mt-5 grid grid-cols-4 gap-2 sm:mt-8 sm:gap-4">
+      <div className="mt-3.5 grid grid-cols-4 gap-1.5 sm:mt-8 sm:gap-4">
         {items.slice(0, 8).map((item) => (
           <button
             key={item.id}
@@ -63,10 +63,10 @@ export function HomeGallerySection({ items }: { items: HomeGalleryTile[] }) {
         ))}
       </div>
 
-      <div className="mt-8 text-center">
+      <div className="mt-4 text-center sm:mt-8">
         <Link
           href="/gallery"
-          className={cn(buttonVariants({ variant: "secondary", size: "md" }))}
+          className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "sm:h-10 sm:px-5")}
         >
           Explore full gallery
         </Link>

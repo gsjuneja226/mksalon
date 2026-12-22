@@ -29,18 +29,18 @@ export function SiteHeader({ status }: { status: PublicStoreStatus }) {
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-background/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 sm:h-20 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-2.5">
+      <div className="mx-auto flex h-14 sm:h-20 max-w-6xl items-center justify-between gap-2 px-3.5 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface-soft text-text transition-colors hover:bg-blush/50 lg:hidden"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface-soft text-text transition-colors hover:bg-blush/50 lg:hidden"
           >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
-          <Logo />
+          <Logo showTagline={false} />
         </div>
 
         <nav
