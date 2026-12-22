@@ -51,11 +51,11 @@ const HOME_GALLERY_FALLBACK: HomeGalleryTile[] = [
   },
   {
     id: "hg-5",
-    title: "Brow Tinting & Shaping",
-    category: "Brows",
-    imageUrl: "/images/salon/brows-2.jpg",
-    altText: "Brow tinting and shaping",
-    caption: "Custom vegetable-based tint matched to natural undertone.",
+    title: "MK Salon & Spa Storefront",
+    category: "Studio",
+    imageUrl: "/images/salon/WhatsApp%20Image%202026-12-22%20at%2010.10.46%20AM.jpeg",
+    altText: "MK Salon & Spa storefront at 7905 Refugee Rd, Pickerington",
+    caption: "Visit us at 7905 Refugee Rd in Pickerington, Ohio.",
   },
   {
     id: "hg-6",
@@ -67,11 +67,11 @@ const HOME_GALLERY_FALLBACK: HomeGalleryTile[] = [
   },
   {
     id: "hg-7",
-    title: "Deep Hydrating Facial",
-    category: "Facials",
-    imageUrl: "/images/salon/facial-2.jpg",
-    altText: "Deep hydrating hydro-jelly facial",
-    caption: "Cooling rose hydro-jelly mask and chilled cryo-globe care.",
+    title: "Threading & Styling Floor",
+    category: "Studio",
+    imageUrl: "/images/salon/WhatsApp%20Image%202026-12-22%20at%2010.10.47%20AM%20(2).jpeg",
+    altText: "MK Salon & Spa interior styling and threading floor",
+    caption: "Clean, sunlit stations designed for comfort and precision.",
   },
   {
     id: "hg-8",
