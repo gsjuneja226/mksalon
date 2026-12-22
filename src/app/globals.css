@@ -164,3 +164,12 @@
 .animate-reviews-marquee:hover {
   animation-play-state: paused;
 }
+
+/* Keep Clerk auth card responsive on narrow mobile viewports */
+.cl-rootBox,
+.cl-cardBox,
+.cl-card {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}

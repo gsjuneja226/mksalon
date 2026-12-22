@@ -31,7 +31,7 @@ export function ClerkCustomerSignIn({
   }
 
   return (
-    <div className="flex w-full justify-center">
+    <div className="mx-auto w-full max-w-[400px]">
       <SignIn
         routing="hash"
         forceRedirectUrl={redirectTo}
@@ -39,10 +39,16 @@ export function ClerkCustomerSignIn({
         signUpForceRedirectUrl={redirectTo}
         signUpFallbackRedirectUrl={redirectTo}
         appearance={{
+          variables: {
+            colorPrimary: "#141414",
+            colorBackground: "#ffffff",
+            borderRadius: "1rem",
+          },
           elements: {
-            rootBox: "w-full",
-            cardBox: "w-full shadow-none border-0 bg-transparent",
-            card: "w-full shadow-none border-0 bg-transparent p-0 gap-4",
+            rootBox: "w-full max-w-full",
+            cardBox:
+              "w-full max-w-full shadow-none border border-[#E8E2E0] rounded-[24px] overflow-hidden bg-white",
+            card: "w-full max-w-full shadow-none border-0 bg-white p-5 sm:p-6 gap-4",
             header: "hidden",
             headerTitle: "hidden",
             headerSubtitle: "hidden",
@@ -52,8 +58,7 @@ export function ClerkCustomerSignIn({
               "rounded-2xl border border-[#E8E2E0] bg-white h-11 text-sm px-4 focus:border-[#141414] focus:ring-0",
             formButtonPrimary:
               "rounded-full bg-[#141414] hover:bg-black text-white shadow-none h-11 text-sm font-medium",
-            footer: "bg-transparent border-t border-[#E8E2E0]/70 pt-4 mt-2",
-            footerAction: "bg-transparent",
+            footer: "bg-[#F5F4F0]/60 border-t border-[#E8E2E0] px-5 py-3.5",
           },
         }}
       />

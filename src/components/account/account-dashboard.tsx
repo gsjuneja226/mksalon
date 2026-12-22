@@ -250,29 +250,29 @@ export function AccountDashboard({
 
   if (!data) {
     return (
-      <div className="mx-auto max-w-md">
-        <Card tone="white" className="p-5 sm:p-8 space-y-5">
-          <div className="space-y-1.5 text-center">
-            <h1 className="font-display text-3xl font-medium text-text sm:text-4xl">
-              Sign in or create an account
-            </h1>
-            <p className="text-xs text-text-muted sm:text-sm">
-              Track your appointment approval status, view past visits, and update your contact info.
-            </p>
-          </div>
-          {clerkEnabled ? (
-            <ClerkCustomerSignIn
-              redirectTo="/account"
-              onSignedIn={() => void refreshAccount()}
-            />
-          ) : (
+      <div className="mx-auto max-w-md space-y-5 pb-12">
+        <div className="space-y-1.5 text-center">
+          <h1 className="font-display text-3xl font-medium text-text sm:text-4xl">
+            Sign in or create an account
+          </h1>
+          <p className="text-xs text-text-muted sm:text-sm">
+            Track your appointment approval status, view past visits, and update your contact info.
+          </p>
+        </div>
+        {clerkEnabled ? (
+          <ClerkCustomerSignIn
+            redirectTo="/account"
+            onSignedIn={() => void refreshAccount()}
+          />
+        ) : (
+          <Card tone="white" className="p-5 sm:p-7">
             <CustomerOtpLogin
               onSuccess={() => {
                 void refreshAccount();
               }}
             />
-          )}
-        </Card>
+          </Card>
+        )}
       </div>
     );
   }

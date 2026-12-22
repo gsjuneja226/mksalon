@@ -633,13 +633,11 @@ export function BookingWizard({
           </h1>
 
           {!customer ? (
-            <Card tone="white" className="p-4 sm:p-7 space-y-4">
-              <p className="text-sm text-text-muted">
-                {clerkEnabled
-                  ? "Sign in or create an account to reserve your appointment."
-                  : "Verify your email with a quick 6-digit code to reserve your appointment."}
-              </p>
-              {clerkEnabled ? (
+            clerkEnabled ? (
+              <div className="space-y-4">
+                <p className="text-sm text-text-muted">
+                  Sign in or create an account to reserve your appointment.
+                </p>
                 <ClerkCustomerSignIn
                   redirectTo="/book"
                   onSignedIn={async () => {
@@ -653,7 +651,12 @@ export function BookingWizard({
                     }
                   }}
                 />
-              ) : (
+              </div>
+            ) : (
+              <Card tone="white" className="p-4 sm:p-7 space-y-4">
+                <p className="text-sm text-text-muted">
+                  Verify your email with a quick 6-digit code to reserve your appointment.
+                </p>
                 <CustomerOtpLogin
                   requireName
                   defaultEmail={prefillEmail}
@@ -662,8 +665,8 @@ export function BookingWizard({
                     setPhoneInput(c.phone || "");
                   }}
                 />
-              )}
-            </Card>
+              </Card>
+            )
           ) : (
             <Card tone="white" className="p-4 sm:p-7 space-y-4 sm:space-y-5">
               <div className="flex items-center justify-between border-b border-border pb-4">
