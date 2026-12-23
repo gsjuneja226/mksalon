@@ -6,6 +6,8 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "lint": "eslint",
     "type-check": "tsc --noEmit",
     "test": "vitest run",
@@ -20,6 +22,9 @@
   },
   "dependencies": {
     "@clerk/nextjs": "^7.15.3",
+    "@neondatabase/serverless": "^1.2.2",
+    "@opennextjs/cloudflare": "^1.21.2",
+    "@prisma/adapter-neon": "^7.10.1",
     "@prisma/client": "^6.19.3",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
@@ -56,6 +61,7 @@
     "eslint-config-next": "15.5.31",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "wrangler": "^4.177.0"
   }
 }
