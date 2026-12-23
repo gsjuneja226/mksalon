@@ -80,46 +80,57 @@ export async function GET(req: NextRequest) {
     results.pendingExpired += 1;
   }
 
-  // 3. 24-hour reminders (window: 23h to 25h from now)
-  const in23h = new Date(now.getTime() + 23 * 60 * 60 * 1000);
+  // 3. 24-hour automatic customer reminders (any confirmed booking 1h–25h away not yet reminded)
+  const in1h = new Date(now.getTime() + 1 * 60 * 60 * 1000);
   const in25h = new Date(now.getTime() + 25 * 60 * 60 * 1000);
   const upcomingForReminder = await prisma.booking.findMany({
     where: {
       status: BookingStatus.CONFIRMED,
-      startTime: { gte: in23h, lte: in25h },
+      startTime: { gte: in1h, lte: in25h },
     },
     include: { customer: true, staff: true, items: true },
   });
 
-  for (const bk of upcomingForReminder) {
-    const alreadySent = await prisma.notificationLog.findFirst({
+  if (upcomingForReminder.length > 0) {
+    const sentLogs = await prisma.notificationLog.findMany({
       where: {
-        relatedBookingId: bk.id,
+        relatedBookingId: { in: upcomingForReminder.map((b) => b.id) },
         template: "reminder_24h",
         status: NotificationStatus.SENT,
       },
+      select: { relatedBookingId: true },
     });
-    if (alreadySent) continue;
+    const alreadyRemindedIds = new Set(
+      sentLogs.map((l) => l.relatedBookingId).filter((id): id is string => Boolean(id))
+    );
 
-    await sendLoggedEmail({
-      to: bk.customer.email,
-      template: "reminder_24h",
-      subject: `Reminder: Your visit tomorrow (${bk.reference}) · ${SALON_CONFIG.name}`,
-      relatedBookingId: bk.id,
-      html: buildBookingEmailHtml({
-        heading: "See you tomorrow",
-        intro: "This is a friendly reminder of your upcoming appointment at MK Salon & Spa.",
-        reference: bk.reference,
-        servicesLabel: bk.items.map((i) => i.serviceNameSnapshot).join(" + "),
-        dateTimeLabel: formatInTimeZone(
-          bk.startTime,
-          SALON_CONFIG.timezone,
-          "EEE, MMM d, yyyy 'at' h:mm a"
-        ),
-        staffLabel: bk.staff?.name || "Available specialist",
-      }),
-    });
-    results.remindersSent += 1;
+    for (const bk of upcomingForReminder) {
+      if (alreadyRemindedIds.has(bk.id)) continue;
+
+      const dateTimeLabel = `${formatInTimeZone(
+        bk.startTime,
+        SALON_CONFIG.timezone,
+        "EEE, MMM d, yyyy 'at' h:mm a"
+      )} – ${formatInTimeZone(bk.endTime, SALON_CONFIG.timezone, "h:mm a")} (${bk.totalDurationMinutes} min)`;
+
+      const sent = await sendLoggedEmail({
+        to: bk.customer.email,
+        template: "reminder_24h",
+        subject: `Reminder: Your appointment in 24 hrs (${bk.reference}) · ${SALON_CONFIG.name}`,
+        relatedBookingId: bk.id,
+        html: buildBookingEmailHtml({
+          heading: "Your appointment is coming up",
+          intro: `This is a friendly 24-hour reminder for your upcoming visit at ${SALON_CONFIG.name}. Need to adjust anything? Call us at ${SALON_CONFIG.phone.display}.`,
+          reference: bk.reference,
+          servicesLabel: bk.items.map((i) => i.serviceNameSnapshot).join(" + "),
+          dateTimeLabel,
+          staffLabel: bk.staff?.name || "MK Salon & Spa",
+        }),
+      });
+      if (sent) {
+        results.remindersSent += 1;
+      }
+    }
   }
 
   // 4. Expire unclaimed waitlist offers & advance queue
