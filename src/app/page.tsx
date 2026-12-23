@@ -14,7 +14,7 @@ import {
   getPublicServices,
 } from "@/lib/db/public-data";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 const HOME_GALLERY_FALLBACK: HomeGalleryTile[] = [
   {
