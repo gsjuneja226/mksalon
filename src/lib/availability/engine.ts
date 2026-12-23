@@ -480,16 +480,22 @@ export function computeDayAvailability(input: AvailabilityInput): DayAvailabilit
           : true;
       if (!stIsOpen) continue;
 
-      const stOpenMin = staffSpecial?.openTime
-        ? parseHHMM(staffSpecial.openTime)
-        : staffWeekly?.openTime
-          ? parseHHMM(staffWeekly.openTime)
-          : storeOpenMin;
-      const stCloseMin = staffSpecial?.closeTime
-        ? parseHHMM(staffSpecial.closeTime)
-        : staffWeekly?.closeTime
-          ? parseHHMM(staffWeekly.closeTime)
-          : storeCloseMin;
+      const stOpenMin = Math.max(
+        storeOpenMin,
+        staffSpecial?.openTime
+          ? parseHHMM(staffSpecial.openTime)
+          : staffWeekly?.openTime
+            ? parseHHMM(staffWeekly.openTime)
+            : storeOpenMin
+      );
+      const stCloseMin = Math.min(
+        storeCloseMin,
+        staffSpecial?.closeTime
+          ? parseHHMM(staffSpecial.closeTime)
+          : staffWeekly?.closeTime
+            ? parseHHMM(staffWeekly.closeTime)
+            : storeCloseMin
+      );
 
       if (startMin < stOpenMin || startMin + totalDurationMinutes > stCloseMin) {
         continue;

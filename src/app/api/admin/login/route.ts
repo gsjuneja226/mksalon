@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
+import { OtpPurpose } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { recordAuditLog } from "@/lib/db/audit";
 import { getClientIp } from "@/lib/security/rate-limit";
+import { issueEmailOtp } from "@/lib/security/otp";
+import { sendAdminOtpEmail } from "@/lib/email/send-otp";
 import {
-  OWNER_COOKIE_NAME,
   OWNER_EMAIL,
-  OWNER_SESSION_MAX_AGE_SECONDS,
+  OWNER_OTP_PENDING_COOKIE_NAME,
+  OWNER_OTP_PENDING_MAX_AGE_SECONDS,
   isSameOriginRequest,
-  signOwnerSessionToken,
+  signOwnerOtpPendingToken,
   verifyOwnerPassword,
 } from "@/lib/auth/admin-auth";
 
@@ -87,22 +90,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const token = signOwnerSessionToken(result.ownerUser);
-    await recordAuditLog({
-      actorUserId: result.ownerUser.id,
-      actorEmail: result.ownerUser.email,
-      action: "ADMIN_LOGIN_SUCCESS",
-      entityType: "AdminAuth",
+    const otpResult = await issueEmailOtp({
+      email: OWNER_EMAIL,
+      purpose: OtpPurpose.LOGIN,
       ipAddress: ip,
+      sendFn: async (email, code) => {
+        await sendAdminOtpEmail(email, code);
+      },
     });
 
-    const res = NextResponse.json({ ok: true });
-    res.cookies.set(OWNER_COOKIE_NAME, token, {
+    if (!otpResult.ok && !otpResult.retryAfterSeconds) {
+      return NextResponse.json(
+        { error: otpResult.error || "Too many verification attempts." },
+        { status: 429 }
+      );
+    }
+
+    const pendingToken = signOwnerOtpPendingToken(result.ownerUser);
+    const res = NextResponse.json({
+      ok: true,
+      requiresOtp: true,
+      maskedEmail: "mk***@gmail.com",
+      cooldownSeconds: otpResult.retryAfterSeconds ?? 0,
+    });
+    res.cookies.set(OWNER_OTP_PENDING_COOKIE_NAME, pendingToken, {
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
       path: "/",
-      maxAge: OWNER_SESSION_MAX_AGE_SECONDS,
+      maxAge: OWNER_OTP_PENDING_MAX_AGE_SECONDS,
     });
     return res;
   } catch (err) {

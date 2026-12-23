@@ -9,8 +9,10 @@ import { prisma } from "@/lib/db/prisma";
 import { authConfig } from "./auth.config";
 
 export const OWNER_COOKIE_NAME = "mk_owner_session";
+export const OWNER_OTP_PENDING_COOKIE_NAME = "mk_owner_otp_pending";
 export const OWNER_EMAIL = "mkthreadings@gmail.com";
-export const OWNER_SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60; // 7 days
+export const OWNER_SESSION_MAX_AGE_SECONDS = 24 * 60 * 60; // 24 hours (re-verify OTP every 24h)
+export const OWNER_OTP_PENDING_MAX_AGE_SECONDS = 10 * 60; // 10 minutes
 
 // Ephemeral fallback ONLY for local dev if AUTH_SECRET isn't configured
 const DEV_FALLBACK_SECRET = crypto.randomBytes(32).toString("hex");
@@ -113,6 +115,77 @@ export function signOwnerSessionToken(owner: {
     .update(payload)
     .digest("base64url");
   return `${payload}.${sig}`;
+}
+
+export function signOwnerOtpPendingToken(owner: {
+  id: string;
+  email: string;
+  name: string;
+}): string {
+  const secret = getOwnerSecret();
+  if (!secret) {
+    throw new Error("AUTH_SECRET is not configured in production.");
+  }
+  const payload = Buffer.from(
+    JSON.stringify({
+      uid: owner.id,
+      email: owner.email,
+      name: owner.name,
+      step: "OTP_PENDING",
+      exp: Date.now() + OWNER_OTP_PENDING_MAX_AGE_SECONDS * 1000,
+    })
+  ).toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", secret)
+    .update(payload)
+    .digest("base64url");
+  return `${payload}.${sig}`;
+}
+
+export function verifyOwnerOtpPendingToken(token: string | undefined): {
+  uid: string;
+  email: string;
+  name: string;
+} | null {
+  if (!token) return null;
+  const secret = getOwnerSecret();
+  if (!secret) return null;
+
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
+  const expectedSig = crypto
+    .createHmac("sha256", secret)
+    .update(payload)
+    .digest("base64url");
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
+      uid?: string;
+      email?: string;
+      name?: string;
+      exp?: number;
+      step?: string;
+    };
+    if (
+      parsed.step === "OTP_PENDING" &&
+      typeof parsed.exp === "number" &&
+      parsed.exp > Date.now()
+    ) {
+      return {
+        uid: parsed.uid || "env-owner",
+        email: parsed.email || OWNER_EMAIL,
+        name: parsed.name || "Mikky Kaur",
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 export function verifyOwnerSessionToken(token: string | undefined): {

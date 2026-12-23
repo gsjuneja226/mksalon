@@ -115,16 +115,30 @@ export async function getDayAvailabilityFromDb(params: {
           ? st.services.map((x) => x.serviceId)
           : serviceIds,
     })),
-    workingHours: workingHours.map((w) => ({
-      scope: w.scope === "STAFF" ? "STAFF" : "STORE",
-      staffId: w.staffId,
-      dayOfWeek: w.dayOfWeek,
-      isOpen: w.isOpen,
-      openTime: w.openTime,
-      closeTime: w.closeTime,
-      breakStart: w.breakStart,
-      breakEnd: w.breakEnd,
-    })),
+    workingHours: [
+      ...SALON_CONFIG.weeklyHours.map((h) => ({
+        scope: "STORE" as const,
+        staffId: null,
+        dayOfWeek: h.dayOfWeek,
+        isOpen: Boolean(h.openTime && h.closeTime),
+        openTime: h.openTime,
+        closeTime: h.closeTime,
+        breakStart: null,
+        breakEnd: null,
+      })),
+      ...workingHours
+        .filter((w) => w.scope === "STAFF")
+        .map((w) => ({
+          scope: "STAFF" as const,
+          staffId: w.staffId,
+          dayOfWeek: w.dayOfWeek,
+          isOpen: w.isOpen,
+          openTime: w.openTime,
+          closeTime: w.closeTime,
+          breakStart: w.breakStart,
+          breakEnd: w.breakEnd,
+        })),
+    ],
     specialHours: specialHours.map((s) => ({
       dateStr: s.date.toISOString().slice(0, 10),
       scope: s.scope === "STAFF" ? "STAFF" : "STORE",
@@ -208,7 +222,7 @@ export async function getDayAvailabilityFromDb(params: {
       storeStatus && (!storeStatus.autoRevertAt || storeStatus.autoRevertAt > new Date())
         ? storeStatus.occupiedSlots
         : 0,
-    blockSundays: false,
+    blockSundays: true,
     storeStatusMode:
       storeStatus && (!storeStatus.autoRevertAt || storeStatus.autoRevertAt > new Date())
         ? storeStatus.mode
