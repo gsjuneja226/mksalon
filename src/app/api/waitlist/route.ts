@@ -12,27 +12,35 @@ const waitlistSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const customer = await getCurrentCustomer();
-  if (!customer) {
-    return NextResponse.json({ error: "Sign in required to join waitlist" }, { status: 401 });
+  try {
+    const customer = await getCurrentCustomer();
+    if (!customer) {
+      return NextResponse.json({ error: "Sign in required to join waitlist" }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const parsed = waitlistSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid waitlist request" }, { status: 400 });
+    }
+
+    const entry = await prisma.waitlistEntry.create({
+      data: {
+        customerId: customer.id,
+        serviceId: parsed.data.serviceId,
+        staffId: parsed.data.staffId || null,
+        desiredDate: new Date(`${parsed.data.desiredDate}T00:00:00.000Z`),
+        desiredWindowStart: parsed.data.desiredWindowStart || null,
+        desiredWindowEnd: parsed.data.desiredWindowEnd || null,
+      },
+    });
+
+    return NextResponse.json({ ok: true, entry });
+  } catch (err) {
+    console.error("Waitlist error:", err);
+    return NextResponse.json(
+      { error: "Unable to join waitlist right now. Please try again." },
+      { status: 500 }
+    );
   }
-
-  const body = await req.json();
-  const parsed = waitlistSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid waitlist request" }, { status: 400 });
-  }
-
-  const entry = await prisma.waitlistEntry.create({
-    data: {
-      customerId: customer.id,
-      serviceId: parsed.data.serviceId,
-      staffId: parsed.data.staffId || null,
-      desiredDate: new Date(`${parsed.data.desiredDate}T00:00:00.000Z`),
-      desiredWindowStart: parsed.data.desiredWindowStart || null,
-      desiredWindowEnd: parsed.data.desiredWindowEnd || null,
-    },
-  });
-
-  return NextResponse.json({ ok: true, entry });
 }

@@ -15,11 +15,13 @@ import {
 } from "@/lib/email/notifications";
 
 export async function GET(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
+  const secret = process.env.CRON_SECRET?.trim();
   const authHeader = req.headers.get("authorization");
-  if (secret && authHeader !== `Bearer ${secret}`) {
+  if (!secret || authHeader !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  try {
 
   const now = new Date();
   const results = {
@@ -259,4 +261,11 @@ export async function GET(req: NextRequest) {
   results.prunedLogs = prunedNotifs.count + prunedAudits.count;
 
   return NextResponse.json({ ok: true, results });
+  } catch (err) {
+    console.error("Cron error:", err);
+    return NextResponse.json(
+      { error: "Cron job failed." },
+      { status: 500 }
+    );
+  }
 }

@@ -36,8 +36,8 @@ async function main() {
     },
   });
 
-  // 2. Staff Users & Staff Profiles
-  const staffHash = await bcrypt.hash(staffPassword, 12);
+  // 2. Staff Users & Staff Profiles (cost 6 keeps bcrypt fast on Cloudflare Workers)
+  const staffHash = await bcrypt.hash(staffPassword, 6);
   const staffEmails = [
     ownerEmail,
     "sofia@mksalonandspa.com",

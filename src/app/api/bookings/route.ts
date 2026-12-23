@@ -6,6 +6,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { getCurrentCustomer, isClerkCustomerSession } from "@/lib/auth/customer-session";
 import { hashBookingDraft, verifyEmailOtp } from "@/lib/security/otp";
+import { generateBookingReference, generateRandomHex } from "@/lib/security/random";
 import { getDayAvailabilityFromDb } from "@/lib/availability/loader";
 import { SALON_CONFIG } from "@/lib/config/salon";
 import { buildBookingEmailHtml, sendLoggedEmail } from "@/lib/email/notifications";
@@ -18,12 +19,6 @@ const createBookingSchema = z.object({
   otpCode: z.string().trim().min(1).max(32).optional(),
   idempotencyKey: z.string().min(8).max(120),
 });
-
-function generateReference(): string {
-  const year = new Date().getUTCFullYear();
-  const suffix = crypto.randomInt(1000, 9999);
-  return `MK-${year}-${suffix}`;
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -117,113 +112,178 @@ export async function POST(req: NextRequest) {
     const bookingStatus = BookingStatus.PENDING_APPROVAL;
     const pendingExpiresAt = new Date(Date.now() + pendingExpiryHours * 60 * 60 * 1000);
 
-    // Serializable transaction with re-check of availability & customer limits
-    const created = await prisma.$transaction(
-      async (tx) => {
-        const activeStatuses: BookingStatus[] = [
-          BookingStatus.CONFIRMED,
-          BookingStatus.PENDING_APPROVAL,
-          BookingStatus.RESCHEDULE_PROPOSED,
-        ];
-
-        const customerActiveCount = await tx.booking.count({
-          where: {
-            customerId: customer.id,
-            status: { in: activeStatuses },
-            startTime: { gte: new Date() },
-          },
-        });
-        if (customerActiveCount >= maxActive) {
-          throw new Error("MAX_ACTIVE_BOOKINGS");
-        }
-
-        const customerOverlap = await tx.booking.findFirst({
-          where: {
-            customerId: customer.id,
-            status: { in: activeStatuses },
-            startTime: { lt: endTime },
-            endTime: { gt: startTime },
-          },
-        });
-        if (customerOverlap) {
-          throw new Error("CUSTOMER_OVERLAP");
-        }
-
-        const dayStart = new Date(`${dateStr}T00:00:00.000Z`);
-        const dayEnd = new Date(`${dateStr}T23:59:59.999Z`);
-        const sameDayCount = await tx.booking.count({
-          where: {
-            customerId: customer.id,
-            status: { in: activeStatuses },
-            startTime: { gte: dayStart, lte: dayEnd },
-          },
-        });
-        if (sameDayCount >= maxPerDay) {
-          throw new Error("MAX_PER_DAY");
-        }
-
-        // Re-check availability engine
-        const availability = await getDayAvailabilityFromDb({
-          dateStr,
-          serviceIds,
-          staffId,
-        });
-        const matchedSlot = availability.slots.find(
-          (slot) => new Date(slot.startTimeIso).getTime() === startTime.getTime()
-        );
-
-        if (!matchedSlot) {
-          return { conflict: true as const, alternatives: availability.slots.slice(0, 4) };
-        }
-
-        const manageToken = crypto.randomBytes(24).toString("hex");
-        const manageTokenHash = crypto
-          .createHash("sha256")
-          .update(manageToken)
-          .digest("hex");
-
-        const booking = await tx.booking.create({
-          data: {
-            reference: generateReference(),
-            customerId: customer.id,
-            staffId: matchedSlot.staffId,
-            status: bookingStatus,
-            source: BookingSource.ONLINE,
-            startTime,
-            endTime,
-            totalDurationMinutes,
-            totalPriceCents,
-            notes: notes?.trim() || null,
-            pendingExpiresAt,
-            idempotencyKey,
-            manageTokenHash,
-            items: {
-              create: services.map((s) => ({
-                serviceId: s.id,
-                staffId: matchedSlot.staffId,
-                serviceNameSnapshot: s.name,
-                durationMinutesSnapshot: s.durationMinutes,
-                bufferMinutesSnapshot: s.bufferMinutes,
-                priceCentsSnapshot: s.priceCents,
-              })),
-            },
-          },
-          include: {
-            staff: { select: { id: true, name: true, roleTitle: true } },
-            items: true,
-          },
-        });
-
-        return { conflict: false as const, booking, manageToken };
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+    // Check full availability BEFORE opening the WebSocket transaction so we
+    // don't hold a Serializable transaction open across 14 HTTP queries.
+    const availability = await getDayAvailabilityFromDb({
+      dateStr,
+      serviceIds,
+      staffId,
+    });
+    const matchedSlot = availability.slots.find(
+      (slot) => new Date(slot.startTimeIso).getTime() === startTime.getTime()
     );
 
-    if (created.conflict) {
+    if (!matchedSlot) {
       return NextResponse.json(
         {
           error: "That time slot was just reserved. Please choose one of the nearest available times.",
-          alternatives: created.alternatives,
+          alternatives: availability.slots.slice(0, 4),
+        },
+        { status: 409 }
+      );
+    }
+
+    const capacityRule = await prisma.capacityRule.findFirst({
+      where: { active: true },
+      select: { maxConcurrentStore: true, maxConcurrentPerSlot: true },
+    });
+    const maxConcurrent = Math.min(
+      capacityRule?.maxConcurrentStore ?? 4,
+      capacityRule?.maxConcurrentPerSlot ?? 4
+    );
+
+    // Retry up to 3 times if a generated booking reference collides (P2002)
+    let created:
+      | { conflict: true; alternatives: typeof availability.slots }
+      | {
+          conflict: false;
+          booking: Prisma.BookingGetPayload<{
+            include: { staff: { select: { id: true; name: true; roleTitle: true } }; items: true };
+          }>;
+          manageToken: string;
+        }
+      | null = null;
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        created = await prisma.$transaction(
+          async (tx) => {
+            const activeStatuses: BookingStatus[] = [
+              BookingStatus.CONFIRMED,
+              BookingStatus.PENDING_APPROVAL,
+              BookingStatus.RESCHEDULE_PROPOSED,
+            ];
+
+            const customerActiveCount = await tx.booking.count({
+              where: {
+                customerId: customer.id,
+                status: { in: activeStatuses },
+                startTime: { gte: new Date() },
+              },
+            });
+            if (customerActiveCount >= maxActive) {
+              throw new Error("MAX_ACTIVE_BOOKINGS");
+            }
+
+            const customerOverlap = await tx.booking.findFirst({
+              where: {
+                customerId: customer.id,
+                status: { in: activeStatuses },
+                startTime: { lt: endTime },
+                endTime: { gt: startTime },
+              },
+            });
+            if (customerOverlap) {
+              throw new Error("CUSTOMER_OVERLAP");
+            }
+
+            const dayStart = new Date(`${dateStr}T00:00:00.000Z`);
+            const dayEnd = new Date(`${dateStr}T23:59:59.999Z`);
+            const sameDayCount = await tx.booking.count({
+              where: {
+                customerId: customer.id,
+                status: { in: activeStatuses },
+                startTime: { gte: dayStart, lte: dayEnd },
+              },
+            });
+            if (sameDayCount >= maxPerDay) {
+              throw new Error("MAX_PER_DAY");
+            }
+
+            // Re-verify overlapping store/staff capacity inside the transaction
+            const overlappingCount = await tx.booking.count({
+              where: {
+                status: { in: activeStatuses },
+                startTime: { lt: endTime },
+                endTime: { gt: startTime },
+              },
+            });
+            if (overlappingCount >= maxConcurrent) {
+              return { conflict: true as const, alternatives: availability.slots.slice(0, 4) };
+            }
+
+            const staffBusy = await tx.booking.findFirst({
+              where: {
+                staffId: matchedSlot.staffId,
+                status: { in: activeStatuses },
+                startTime: { lt: endTime },
+                endTime: { gt: startTime },
+              },
+              select: { id: true },
+            });
+            if (staffBusy) {
+              return { conflict: true as const, alternatives: availability.slots.slice(0, 4) };
+            }
+
+            const manageToken = generateRandomHex(24);
+            const manageTokenHash = crypto
+              .createHash("sha256")
+              .update(manageToken)
+              .digest("hex");
+
+            const booking = await tx.booking.create({
+              data: {
+                reference: generateBookingReference(),
+                customerId: customer.id,
+                staffId: matchedSlot.staffId,
+                status: bookingStatus,
+                source: BookingSource.ONLINE,
+                startTime,
+                endTime,
+                totalDurationMinutes,
+                totalPriceCents,
+                notes: notes?.trim() || null,
+                pendingExpiresAt,
+                idempotencyKey,
+                manageTokenHash,
+                items: {
+                  create: services.map((s) => ({
+                    serviceId: s.id,
+                    staffId: matchedSlot.staffId,
+                    serviceNameSnapshot: s.name,
+                    durationMinutesSnapshot: s.durationMinutes,
+                    bufferMinutesSnapshot: s.bufferMinutes,
+                    priceCentsSnapshot: s.priceCents,
+                  })),
+                },
+              },
+              include: {
+                staff: { select: { id: true, name: true, roleTitle: true } },
+                items: true,
+              },
+            });
+
+            return { conflict: false as const, booking, manageToken };
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+        );
+        break;
+      } catch (txErr) {
+        const isRefCollision =
+          txErr instanceof Prisma.PrismaClientKnownRequestError &&
+          txErr.code === "P2002" &&
+          Array.isArray(txErr.meta?.target) &&
+          txErr.meta.target.includes("reference");
+        if (isRefCollision && attempt < 2) continue;
+        throw txErr;
+      }
+    }
+
+    if (!created || created.conflict) {
+      return NextResponse.json(
+        {
+          error: "That time slot was just reserved. Please choose one of the nearest available times.",
+          alternatives: created?.conflict ? created.alternatives : availability.slots.slice(0, 4),
         },
         { status: 409 }
       );

@@ -1,11 +1,11 @@
-import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { BookingSource, BookingStatus } from "@prisma/client";
+import { BookingSource, BookingStatus, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
-import { requireAdminSession } from "@/lib/auth/admin-auth";
+import { isSameOriginRequest, requireAdminSession } from "@/lib/auth/admin-auth";
 import { recordAuditLog } from "@/lib/db/audit";
+import { generateBookingReference } from "@/lib/security/random";
 
 const manualBookingSchema = z.object({
   customerEmail: z.string().trim().email(),
@@ -92,100 +92,132 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!isSameOriginRequest(req)) {
+    return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  }
+
   const admin = await requireAdminSession();
   if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const body = await req.json();
-  const parsed = manualBookingSchema.safeParse(body);
-  if (!parsed.success) {
+  try {
+    const body = await req.json();
+    const parsed = manualBookingSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Invalid manual booking" },
+        { status: 400 }
+      );
+    }
+
+    const email = parsed.data.customerEmail.toLowerCase();
+    const customer = await prisma.customer.upsert({
+      where: { email },
+      update: {
+        name: parsed.data.customerName,
+        phone: parsed.data.customerPhone || undefined,
+      },
+      create: {
+        email,
+        name: parsed.data.customerName,
+        phone: parsed.data.customerPhone || null,
+        verifiedEmail: false,
+      },
+    });
+
+    const services = await prisma.service.findMany({
+      where: { id: { in: parsed.data.serviceIds } },
+    });
+    if (services.length === 0) {
+      return NextResponse.json({ error: "No valid services selected" }, { status: 400 });
+    }
+
+    const startTime = new Date(parsed.data.startTimeIso);
+    const totalDurationMinutes = services.reduce((s, x) => s + x.durationMinutes, 0);
+    const totalPriceCents = services.reduce((s, x) => s + x.priceCents, 0);
+    const endTime = new Date(startTime.getTime() + totalDurationMinutes * 60 * 1000);
+
+    let resolvedStaffId = parsed.data.staffId || null;
+    if (!resolvedStaffId) {
+      const primaryStaff = await prisma.staff.findFirst({
+        where: { active: true },
+        orderBy: { sortOrder: "asc" },
+        select: { id: true },
+      });
+      resolvedStaffId = primaryStaff?.id || null;
+    }
+
+    let booking = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        booking = await prisma.$transaction(async (tx) =>
+          tx.booking.create({
+            data: {
+              reference: generateBookingReference(),
+              customerId: customer.id,
+              staffId: resolvedStaffId,
+              status: BookingStatus.CONFIRMED,
+              source:
+                parsed.data.source === "WALK_IN"
+                  ? BookingSource.WALK_IN
+                  : BookingSource.PHONE,
+              startTime,
+              endTime,
+              totalDurationMinutes,
+              totalPriceCents,
+              notes: parsed.data.notes || null,
+              items: {
+                create: services.map((s) => ({
+                  serviceId: s.id,
+                  staffId: resolvedStaffId,
+                  serviceNameSnapshot: s.name,
+                  durationMinutesSnapshot: s.durationMinutes,
+                  bufferMinutesSnapshot: s.bufferMinutes,
+                  priceCentsSnapshot: s.priceCents,
+                })),
+              },
+            },
+            include: { customer: true, staff: true, items: true },
+          })
+        );
+        break;
+      } catch (txErr) {
+        const isRefCollision =
+          txErr instanceof Prisma.PrismaClientKnownRequestError &&
+          txErr.code === "P2002" &&
+          Array.isArray(txErr.meta?.target) &&
+          txErr.meta.target.includes("reference");
+        if (isRefCollision && attempt < 2) continue;
+        throw txErr;
+      }
+    }
+
+    if (!booking) {
+      return NextResponse.json(
+        { error: "Could not create booking right now. Please try again." },
+        { status: 500 }
+      );
+    }
+
+    await recordAuditLog({
+      actorUserId: admin.id,
+      actorEmail: admin.email,
+      action: "MANUAL_BOOKING_CREATED",
+      entityType: "Booking",
+      entityId: booking.id,
+      after: { reference: booking.reference, status: booking.status, source: booking.source },
+    });
+
+    revalidatePath("/");
+    revalidatePath("/book");
+    revalidatePath("/admin");
+    revalidatePath("/admin/appointments");
+
+    return NextResponse.json({ ok: true, booking });
+  } catch (err) {
+    console.error("Manual booking error:", err);
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Invalid manual booking" },
-      { status: 400 }
+      { error: "Unable to create booking right now. Please try again." },
+      { status: 500 }
     );
   }
-
-  const email = parsed.data.customerEmail.toLowerCase();
-  const customer = await prisma.customer.upsert({
-    where: { email },
-    update: {
-      name: parsed.data.customerName,
-      phone: parsed.data.customerPhone || undefined,
-    },
-    create: {
-      email,
-      name: parsed.data.customerName,
-      phone: parsed.data.customerPhone || null,
-      verifiedEmail: false,
-    },
-  });
-
-  const services = await prisma.service.findMany({
-    where: { id: { in: parsed.data.serviceIds } },
-  });
-  if (services.length === 0) {
-    return NextResponse.json({ error: "No valid services selected" }, { status: 400 });
-  }
-
-  const startTime = new Date(parsed.data.startTimeIso);
-  const totalDurationMinutes = services.reduce((s, x) => s + x.durationMinutes, 0);
-  const totalPriceCents = services.reduce((s, x) => s + x.priceCents, 0);
-  const endTime = new Date(startTime.getTime() + totalDurationMinutes * 60 * 1000);
-  const reference = `MK-${new Date().getUTCFullYear()}-${crypto.randomInt(1000, 9999)}`;
-
-  let resolvedStaffId = parsed.data.staffId || null;
-  if (!resolvedStaffId) {
-    const primaryStaff = await prisma.staff.findFirst({
-      where: { active: true },
-      orderBy: { sortOrder: "asc" },
-      select: { id: true },
-    });
-    resolvedStaffId = primaryStaff?.id || null;
-  }
-
-  const booking = await prisma.$transaction(async (tx) =>
-    tx.booking.create({
-      data: {
-        reference,
-        customerId: customer.id,
-        staffId: resolvedStaffId,
-        status: BookingStatus.CONFIRMED,
-        source:
-          parsed.data.source === "WALK_IN"
-            ? BookingSource.WALK_IN
-            : BookingSource.PHONE,
-        startTime,
-        endTime,
-        totalDurationMinutes,
-        totalPriceCents,
-        notes: parsed.data.notes || null,
-        items: {
-          create: services.map((s) => ({
-            serviceId: s.id,
-            staffId: resolvedStaffId,
-            serviceNameSnapshot: s.name,
-            durationMinutesSnapshot: s.durationMinutes,
-            bufferMinutesSnapshot: s.bufferMinutes,
-            priceCentsSnapshot: s.priceCents,
-          })),
-        },
-      },
-      include: { customer: true, staff: true, items: true },
-    })
-  );
-
-  await recordAuditLog({
-    actorUserId: admin.id,
-    actorEmail: admin.email,
-    action: "MANUAL_BOOKING_CREATED",
-    entityType: "Booking",
-    entityId: booking.id,
-    after: { reference: booking.reference, status: booking.status, source: booking.source },
-  });
-
-  revalidatePath("/");
-  revalidatePath("/book");
-  revalidatePath("/admin");
-  revalidatePath("/admin/appointments");
-
-  return NextResponse.json({ ok: true, booking });
 }

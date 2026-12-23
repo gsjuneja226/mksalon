@@ -18,63 +18,59 @@ export async function getDayAvailabilityFromDb(params: {
   const dayStartUtc = fromZonedTime(`${dateStr}T00:00:00`, tz);
   const dayEndUtc = fromZonedTime(`${dateStr}T23:59:59`, tz);
 
-  const [
-    services,
-    staffList,
-    workingHours,
-    specialHours,
-    holidays,
-    closures,
-    blockedPeriods,
-    timeOffs,
-    capacityRule,
-    bookingWindow,
-    storeStatus,
-    settings,
-    existingBookings,
-    activeWalkIns,
-  ] = await Promise.all([
-    prisma.service.findMany({
-      where: { id: { in: serviceIds }, active: true },
-    }),
-    prisma.staff.findMany({
-      where: { active: true },
-      include: { services: true },
-      orderBy: { sortOrder: "asc" },
-    }),
-    prisma.workingHours.findMany(),
-    prisma.specialHours.findMany({
-      where: { date: new Date(`${dateStr}T00:00:00.000Z`) },
-    }),
-    prisma.holiday.findMany({
-      where: { date: new Date(`${dateStr}T00:00:00.000Z`) },
-    }),
-    prisma.closureRange.findMany({ where: { active: true } }),
-    prisma.blockedPeriod.findMany(),
-    prisma.timeOff.findMany({
-      where: { startAt: { lte: dayEndUtc }, endAt: { gte: dayStartUtc } },
-    }),
-    prisma.capacityRule.findFirst({ where: { active: true } }),
-    prisma.bookingWindow.findFirst({ where: { active: true } }),
-    prisma.storeStatus.findFirst({ orderBy: { updatedAt: "desc" } }),
-    prisma.setting.findMany(),
-    prisma.booking.findMany({
-      where: {
-        startTime: { gte: dayStartUtc, lte: dayEndUtc },
-        status: {
-          in: [
-            BookingStatus.CONFIRMED,
-            BookingStatus.PENDING_APPROVAL,
-            BookingStatus.RESCHEDULE_PROPOSED,
-          ],
+  // Batch queries in groups of <=5 so Cloudflare Workers Free Tier stays within
+  // its 6 simultaneous open subrequest/connection limit.
+  const [services, staffList, workingHours, specialHours, holidays] =
+    await Promise.all([
+      prisma.service.findMany({
+        where: { id: { in: serviceIds }, active: true },
+      }),
+      prisma.staff.findMany({
+        where: { active: true },
+        include: { services: true },
+        orderBy: { sortOrder: "asc" },
+      }),
+      prisma.workingHours.findMany(),
+      prisma.specialHours.findMany({
+        where: { date: new Date(`${dateStr}T00:00:00.000Z`) },
+      }),
+      prisma.holiday.findMany({
+        where: { date: new Date(`${dateStr}T00:00:00.000Z`) },
+      }),
+    ]);
+
+  const [closures, blockedPeriods, timeOffs, capacityRule, bookingWindow] =
+    await Promise.all([
+      prisma.closureRange.findMany({ where: { active: true } }),
+      prisma.blockedPeriod.findMany(),
+      prisma.timeOff.findMany({
+        where: { startAt: { lte: dayEndUtc }, endAt: { gte: dayStartUtc } },
+      }),
+      prisma.capacityRule.findFirst({ where: { active: true } }),
+      prisma.bookingWindow.findFirst({ where: { active: true } }),
+    ]);
+
+  const [storeStatus, settings, existingBookings, activeWalkIns] =
+    await Promise.all([
+      prisma.storeStatus.findFirst({ orderBy: { updatedAt: "desc" } }),
+      prisma.setting.findMany(),
+      prisma.booking.findMany({
+        where: {
+          startTime: { gte: dayStartUtc, lte: dayEndUtc },
+          status: {
+            in: [
+              BookingStatus.CONFIRMED,
+              BookingStatus.PENDING_APPROVAL,
+              BookingStatus.RESCHEDULE_PROPOSED,
+            ],
+          },
         },
-      },
-      include: { items: true },
-    }),
-    prisma.walkInQueueEntry.findMany({
-      where: { status: WalkInStatus.WAITING },
-    }),
-  ]);
+        include: { items: true },
+      }),
+      prisma.walkInQueueEntry.findMany({
+        where: { status: WalkInStatus.WAITING },
+      }),
+    ]);
 
   const now = new Date();
   const walkInHolds = activeWalkIns

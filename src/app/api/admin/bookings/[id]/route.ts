@@ -4,7 +4,7 @@ import { BookingStatus } from "@prisma/client";
 import { formatInTimeZone } from "date-fns-tz";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
-import { requireAdminSession } from "@/lib/auth/admin-auth";
+import { isSameOriginRequest, requireAdminSession } from "@/lib/auth/admin-auth";
 import { recordAuditLog } from "@/lib/db/audit";
 import { SALON_CONFIG } from "@/lib/config/salon";
 import {
@@ -33,10 +33,15 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!isSameOriginRequest(req)) {
+    return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  }
+
   const admin = await requireAdminSession();
   if (!admin) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { id } = await params;
+  try {
+    const { id } = await params;
   const booking = await prisma.booking.findUnique({
     where: { id },
     include: { customer: true, staff: true, items: true },
@@ -214,4 +219,11 @@ export async function PATCH(
   revalidatePath("/account");
 
   return NextResponse.json({ ok: true, booking: updated, emailSent });
+  } catch (err) {
+    console.error("Update booking error:", err);
+    return NextResponse.json(
+      { error: "Unable to update appointment right now. Please try again." },
+      { status: 500 }
+    );
+  }
 }

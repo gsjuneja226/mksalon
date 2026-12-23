@@ -13,22 +13,30 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  await prisma.bookingItem.deleteMany({});
-  await prisma.booking.deleteMany({});
-  await prisma.waitlistEntry.deleteMany({});
-  await prisma.walkInQueueEntry.deleteMany({});
-  await prisma.bookingDraft.deleteMany({});
-  await prisma.customerSession.deleteMany({});
-  await prisma.otpCode.deleteMany({});
-  await prisma.notificationLog.deleteMany({});
-  await prisma.auditLog.deleteMany({});
-  await prisma.customer.deleteMany({});
+  try {
+    await prisma.bookingItem.deleteMany({});
+    await prisma.booking.deleteMany({});
+    await prisma.waitlistEntry.deleteMany({});
+    await prisma.walkInQueueEntry.deleteMany({});
+    await prisma.bookingDraft.deleteMany({});
+    await prisma.customerSession.deleteMany({});
+    await prisma.otpCode.deleteMany({});
+    await prisma.notificationLog.deleteMany({});
+    await prisma.auditLog.deleteMany({});
+    await prisma.customer.deleteMany({});
 
-  revalidatePath("/admin");
-  revalidatePath("/admin/appointments");
-  revalidatePath("/admin/customers");
-  revalidatePath("/admin/upcoming");
-  revalidatePath("/admin/settings");
+    revalidatePath("/admin");
+    revalidatePath("/admin/appointments");
+    revalidatePath("/admin/customers");
+    revalidatePath("/admin/upcoming");
+    revalidatePath("/admin/settings");
 
-  return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("Clear test data error:", err);
+    return NextResponse.json(
+      { error: "Unable to clear test data right now. Please try again." },
+      { status: 500 }
+    );
+  }
 }
