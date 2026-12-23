@@ -22,6 +22,7 @@ export default async function AccountPage() {
         items: { select: { id: true, serviceNameSnapshot: true } },
       },
       orderBy: { startTime: "desc" },
+      take: 50,
     });
 
     initialData = {

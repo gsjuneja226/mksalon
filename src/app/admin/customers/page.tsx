@@ -8,7 +8,7 @@ export default async function AdminCustomersPage() {
     where: { deletedAt: null },
     include: { _count: { select: { bookings: true } } },
     orderBy: { createdAt: "desc" },
-    take: 100,
+    take: 60,
   });
 
   return (

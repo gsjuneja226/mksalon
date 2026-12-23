@@ -29,6 +29,8 @@ export async function GET(req: NextRequest) {
     statusReverted: 0,
     retriedNotifications: 0,
     morningDigestSent: false,
+    prunedOtpCodes: 0,
+    prunedLogs: 0,
   };
 
   // 1. Auto-revert StoreStatus if autoRevertAt passed
@@ -243,6 +245,18 @@ export async function GET(req: NextRequest) {
       html: digestHtml,
     });
   }
+
+  // 7. Auto-prune expired OTPs (>24h old) & technical logs (>60 days old).
+  // Customer profiles and Booking history are NEVER pruned.
+  const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
+  const [prunedOtps, prunedNotifs, prunedAudits] = await Promise.all([
+    prisma.otpCode.deleteMany({ where: { expiresAt: { lt: oneDayAgo } } }),
+    prisma.notificationLog.deleteMany({ where: { createdAt: { lt: sixtyDaysAgo } } }),
+    prisma.auditLog.deleteMany({ where: { createdAt: { lt: sixtyDaysAgo } } }),
+  ]);
+  results.prunedOtpCodes = prunedOtps.count;
+  results.prunedLogs = prunedNotifs.count + prunedAudits.count;
 
   return NextResponse.json({ ok: true, results });
 }

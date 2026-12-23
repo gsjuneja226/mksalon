@@ -26,6 +26,8 @@ export async function GET(req: NextRequest) {
   const statusFilter = searchParams.get("status") as BookingStatus | null;
   const search = searchParams.get("q")?.trim() || "";
   const format = searchParams.get("format");
+  const page = Math.max(1, Number(searchParams.get("page") || "1") || 1);
+  const pageSize = 50;
 
   const where = {
     ...(admin.role === "STAFF" && admin.staffId ? { staffId: admin.staffId } : {}),
@@ -49,7 +51,8 @@ export async function GET(req: NextRequest) {
       items: true,
     },
     orderBy: { startTime: "desc" },
-    take: 200,
+    take: format === "csv" ? 200 : pageSize,
+    ...(format === "csv" ? {} : { skip: (page - 1) * pageSize }),
   });
 
   if (format === "csv") {

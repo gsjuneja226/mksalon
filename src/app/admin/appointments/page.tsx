@@ -11,7 +11,7 @@ export default async function AdminAppointmentsPage() {
         items: { select: { serviceNameSnapshot: true } },
       },
       orderBy: [{ status: "asc" }, { startTime: "desc" }],
-      take: 150,
+      take: 60,
     }),
     prisma.service.findMany({
       where: { active: true },

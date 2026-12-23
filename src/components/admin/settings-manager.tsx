@@ -33,6 +33,33 @@ export function SettingsManager({
   const router = useRouter();
   const [settings, setSettings] = React.useState(initialSettings);
   const [saved, setSaved] = React.useState(false);
+  const [clearing, setClearing] = React.useState(false);
+  const [clearMessage, setClearMessage] = React.useState("");
+
+  async function handleClearTestData() {
+    if (
+      !window.confirm(
+        "Clear all bookings, customers, walk-ins, waitlist, and logs? Your services, prices, staff, shop hours, and owner login will NOT be deleted."
+      )
+    ) {
+      return;
+    }
+    setClearing(true);
+    setClearMessage("");
+    try {
+      const res = await fetch("/api/admin/clear-test-data", { method: "POST" });
+      if (res.ok) {
+        setClearMessage("Cleared bookings, customers, and logs. Services & staff preserved.");
+        router.refresh();
+      } else {
+        setClearMessage("Could not clear data right now.");
+      }
+    } catch {
+      setClearMessage("Network error. Please try again.");
+    } finally {
+      setClearing(false);
+    }
+  }
 
   function updateField(key: string, value: string) {
     setSettings((prev) => ({ ...prev, [key]: value }));
@@ -168,6 +195,29 @@ export function SettingsManager({
           )}
         </Card>
       </div>
+
+      <Card tone="white" className="p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-danger/25">
+        <div className="space-y-1">
+          <h2 className="font-display text-xl font-medium text-brand">
+            Safe data reset (test bookings &amp; customers)
+          </h2>
+          <p className="text-xs text-text-muted">
+            Clears bookings, customers, walk-ins, waitlist, and logs while keeping all services, prices, staff, shop hours, and your owner login intact.
+          </p>
+          {clearMessage && (
+            <p className="text-xs font-medium text-brand">{clearMessage}</p>
+          )}
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={clearing}
+          onClick={handleClearTestData}
+          className="shrink-0 border-danger/40 text-danger hover:bg-danger/10"
+        >
+          {clearing ? "Clearing..." : "Clear test bookings"}
+        </Button>
+      </Card>
     </div>
   );
 }
