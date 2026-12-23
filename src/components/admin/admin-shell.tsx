@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   ClipboardList,
   CalendarClock,
+  Users,
   LogOut,
   ExternalLink,
 } from "lucide-react";
@@ -54,9 +55,17 @@ export function AdminShell({
     {
       href: "/admin/appointments",
       label: "Manage Appointments",
-      shortLabel: "All Bookings",
+      shortLabel: "Bookings",
       icon: ClipboardList,
       badge: pendingCount,
+      badgeTone: "warning" as const,
+    },
+    {
+      href: "/admin/customers",
+      label: "Customer CRM",
+      shortLabel: "Customers",
+      icon: Users,
+      badge: 0,
       badgeTone: "warning" as const,
     },
   ];
@@ -164,7 +173,7 @@ export function AdminShell({
         aria-label="Mobile admin navigation"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-2 py-1.5 backdrop-blur-md lg:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-3 items-center gap-1">
+        <div className="mx-auto grid max-w-md grid-cols-4 items-center gap-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
@@ -176,7 +185,7 @@ export function AdminShell({
               >
                 <span
                   className={cn(
-                    "relative flex h-7 w-14 items-center justify-center rounded-full transition-colors",
+                    "relative flex h-7 w-12 items-center justify-center rounded-full transition-colors",
                     active ? "bg-brand text-white" : "text-text-muted"
                   )}
                 >

@@ -50,39 +50,36 @@ export default async function AdminDashboardPage() {
   );
   const sevenDaysStartUtc = fromZonedTime(`${sevenDaysAgoStr}T00:00:00`, tz);
 
-  const [
-    storeStatus,
-    todayBookings,
-    completedTodayBookings,
-    pendingBookings,
-    upcomingBookings,
-    weekBookings,
-    noShowCount,
-  ] = await Promise.all([
-    prisma.storeStatus.findFirst({ orderBy: { updatedAt: "desc" } }),
-    prisma.booking.findMany({
-      where: {
-        startTime: { gte: startOfDayUtc, lte: endOfDayUtc },
-      },
-      include: { customer: true, staff: true, items: true },
-      orderBy: { startTime: "asc" },
-    }),
-    prisma.booking.findMany({
-      where: {
-        status: BookingStatus.COMPLETED,
-        OR: [
-          { startTime: { gte: startOfDayUtc, lte: endOfDayUtc } },
-          { updatedAt: { gte: startOfDayUtc, lte: endOfDayUtc } },
-        ],
-      },
-      select: { id: true, status: true, totalPriceCents: true },
-    }),
-    prisma.booking.findMany({
-      where: { status: BookingStatus.PENDING_APPROVAL },
-      include: { customer: true, items: true },
-      orderBy: { startTime: "asc" },
-      take: 25,
-    }),
+  // Batch queries in groups of <=4 to stay under Cloudflare Workers' 6 concurrent subrequest limit.
+  const [storeStatus, todayBookings, completedTodayBookings, pendingBookings] =
+    await Promise.all([
+      prisma.storeStatus.findFirst({ orderBy: { updatedAt: "desc" } }),
+      prisma.booking.findMany({
+        where: {
+          startTime: { gte: startOfDayUtc, lte: endOfDayUtc },
+        },
+        include: { customer: true, staff: true, items: true },
+        orderBy: { startTime: "asc" },
+      }),
+      prisma.booking.findMany({
+        where: {
+          status: BookingStatus.COMPLETED,
+          OR: [
+            { startTime: { gte: startOfDayUtc, lte: endOfDayUtc } },
+            { updatedAt: { gte: startOfDayUtc, lte: endOfDayUtc } },
+          ],
+        },
+        select: { id: true, status: true, totalPriceCents: true },
+      }),
+      prisma.booking.findMany({
+        where: { status: BookingStatus.PENDING_APPROVAL },
+        include: { customer: true, items: true },
+        orderBy: { startTime: "asc" },
+        take: 25,
+      }),
+    ]);
+
+  const [upcomingBookings, weekBookings, noShowCount] = await Promise.all([
     prisma.booking.findMany({
       where: {
         status: BookingStatus.CONFIRMED,
