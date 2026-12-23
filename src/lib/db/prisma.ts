@@ -18,8 +18,23 @@ function createPrismaClient(): PrismaClient {
   return new PrismaClient({ log });
 }
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient();
+function getClient(): PrismaClient {
+  if (process.env.NODE_ENV !== "production") {
+    if (!globalForPrisma.prisma) {
+      globalForPrisma.prisma = createPrismaClient();
+    }
+    return globalForPrisma.prisma;
+  }
 
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
+  // On Cloudflare Workers, WebSocket/Pool I/O objects cannot be shared across
+  // requests, so instantiate a fresh adapter client per operation/transaction.
+  return createPrismaClient();
 }
+
+export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
+  get(_target, prop) {
+    const client = getClient();
+    const value = Reflect.get(client, prop, client);
+    return typeof value === "function" ? value.bind(client) : value;
+  },
+});
