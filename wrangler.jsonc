@@ -16,5 +16,13 @@
       "binding": "WORKER_SELF_REFERENCE",
       "service": "mksalon"
     }
-  ]
+  ],
+  "vars": {
+    "AUTH_URL": "https://mksalonandspa.com",
+    "EMAIL_FROM": "MK Salon & Spa <hello@mksalonandspa.com>",
+    "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_Y29taWMtbXV0dC0zMTgwLmNsZXJrLmFjY291bnRzLmRldiQ",
+    "NEXT_PUBLIC_SALON_TIMEZONE": "America/New_York",
+    "NEXT_PUBLIC_SITE_URL": "https://mksalonandspa.com",
+    "SALON_NOTIFICATION_EMAIL": "mkthreadings@gmail.com"
+  }
 }
