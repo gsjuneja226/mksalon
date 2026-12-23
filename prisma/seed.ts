@@ -14,20 +14,23 @@ const prisma = new PrismaClient();
 async function main() {
   console.log("Seeding MK Salon & Spa database...");
 
-  const ownerEmail = process.env.SEED_OWNER_EMAIL || "owner@mksalonandspa.com";
-  const ownerPassword = process.env.SEED_OWNER_PASSWORD || "ChangeMe123!";
+  const ownerEmail = process.env.SEED_OWNER_EMAIL || "mkthreadings@gmail.com";
+  const ownerPassword = process.env.SEED_OWNER_PASSWORD || "Jalandhar@$1270";
   const staffPassword = process.env.SEED_STAFF_PASSWORD || "StaffChangeMe123!";
   const demoCustomerEmail =
     process.env.SEED_DEMO_CUSTOMER_EMAIL || "claire.bennett@example.com";
 
   // 1. Owner User
-  const ownerHash = await bcrypt.hash(ownerPassword, 12);
+  const ownerHash = await bcrypt.hash(ownerPassword, 6);
+  await prisma.user.deleteMany({
+    where: { email: "owner@mksalonandspa.com" },
+  });
   const ownerUser = await prisma.user.upsert({
     where: { email: ownerEmail },
-    update: { name: "Maya Kapoor", role: UserRole.OWNER },
+    update: { name: "Mikky Kaur", role: UserRole.OWNER, passwordHash: ownerHash },
     create: {
       email: ownerEmail,
-      name: "Maya Kapoor",
+      name: "Mikky Kaur",
       passwordHash: ownerHash,
       role: UserRole.OWNER,
     },

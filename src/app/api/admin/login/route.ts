@@ -123,6 +123,19 @@ export async function POST(req: NextRequest) {
     return res;
   } catch (err) {
     console.error("Admin login error:", err);
+    const msg = err instanceof Error ? err.message : "";
+    if (msg.includes("Resend failed") || msg.includes("Email provider")) {
+      return NextResponse.json(
+        { error: `Verification email failed: ${msg}` },
+        { status: 502 }
+      );
+    }
+    if (msg.includes("AUTH_SECRET")) {
+      return NextResponse.json(
+        { error: "Server auth secret (AUTH_SECRET) is not configured." },
+        { status: 500 }
+      );
+    }
     return NextResponse.json({ error: "Unable to sign in right now." }, { status: 500 });
   }
 }
