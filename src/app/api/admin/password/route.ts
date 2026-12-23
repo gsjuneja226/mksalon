@@ -51,7 +51,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const passwordHash = await bcrypt.hash(parsed.data.newPassword, 12);
+    // Use cost 6 so bcrypt stays fast within Cloudflare Workers' 10ms CPU limit
+    // (admin login is also protected by 5-attempt lockout + 24h email OTP).
+    const passwordHash = await bcrypt.hash(parsed.data.newPassword, 6);
     const existing = await getOwnerDbUser();
 
     const updatedOwner = existing

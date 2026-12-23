@@ -84,10 +84,10 @@ export async function DELETE() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  await prisma.$transaction([
-    prisma.customerSession.deleteMany({ where: { customerId: customer.id } }),
-    prisma.bookingDraft.deleteMany({ where: { customerId: customer.id } }),
-    prisma.customer.update({
+  await prisma.$transaction(async (tx) => {
+    await tx.customerSession.deleteMany({ where: { customerId: customer.id } });
+    await tx.bookingDraft.deleteMany({ where: { customerId: customer.id } });
+    await tx.customer.update({
       where: { id: customer.id },
       data: {
         name: "Deleted Customer",
@@ -96,8 +96,8 @@ export async function DELETE() {
         notes: null,
         deletedAt: new Date(),
       },
-    }),
-  ]);
+    });
+  });
 
   await revokeCurrentCustomerSession();
   return NextResponse.json({ ok: true });

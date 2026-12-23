@@ -123,7 +123,12 @@ export async function POST(req: NextRequest) {
     return res;
   } catch (err) {
     console.error("Admin login error:", err);
-    const msg = err instanceof Error ? err.message : "";
+    const msg =
+      err instanceof Error
+        ? err.message
+        : typeof err === "string"
+          ? err
+          : String(err ?? "");
     if (msg.includes("Resend failed") || msg.includes("Email provider")) {
       return NextResponse.json(
         { error: `Verification email failed: ${msg}` },

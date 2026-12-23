@@ -142,34 +142,36 @@ export async function POST(req: NextRequest) {
     resolvedStaffId = primaryStaff?.id || null;
   }
 
-  const booking = await prisma.booking.create({
-    data: {
-      reference,
-      customerId: customer.id,
-      staffId: resolvedStaffId,
-      status: BookingStatus.CONFIRMED,
-      source:
-        parsed.data.source === "WALK_IN"
-          ? BookingSource.WALK_IN
-          : BookingSource.PHONE,
-      startTime,
-      endTime,
-      totalDurationMinutes,
-      totalPriceCents,
-      notes: parsed.data.notes || null,
-      items: {
-        create: services.map((s) => ({
-          serviceId: s.id,
-          staffId: resolvedStaffId,
-          serviceNameSnapshot: s.name,
-          durationMinutesSnapshot: s.durationMinutes,
-          bufferMinutesSnapshot: s.bufferMinutes,
-          priceCentsSnapshot: s.priceCents,
-        })),
+  const booking = await prisma.$transaction(async (tx) =>
+    tx.booking.create({
+      data: {
+        reference,
+        customerId: customer.id,
+        staffId: resolvedStaffId,
+        status: BookingStatus.CONFIRMED,
+        source:
+          parsed.data.source === "WALK_IN"
+            ? BookingSource.WALK_IN
+            : BookingSource.PHONE,
+        startTime,
+        endTime,
+        totalDurationMinutes,
+        totalPriceCents,
+        notes: parsed.data.notes || null,
+        items: {
+          create: services.map((s) => ({
+            serviceId: s.id,
+            staffId: resolvedStaffId,
+            serviceNameSnapshot: s.name,
+            durationMinutesSnapshot: s.durationMinutes,
+            bufferMinutesSnapshot: s.bufferMinutes,
+            priceCentsSnapshot: s.priceCents,
+          })),
+        },
       },
-    },
-    include: { customer: true, staff: true, items: true },
-  });
+      include: { customer: true, staff: true, items: true },
+    })
+  );
 
   await recordAuditLog({
     actorUserId: admin.id,

@@ -14,13 +14,19 @@ export const OWNER_EMAIL = "mkthreadings@gmail.com";
 export const OWNER_SESSION_MAX_AGE_SECONDS = 24 * 60 * 60; // 24 hours (re-verify OTP every 24h)
 export const OWNER_OTP_PENDING_MAX_AGE_SECONDS = 10 * 60; // 10 minutes
 
-// Ephemeral fallback ONLY for local dev if AUTH_SECRET isn't configured
-const DEV_FALLBACK_SECRET = crypto.randomBytes(32).toString("hex");
+// Ephemeral fallback ONLY for local dev if AUTH_SECRET isn't configured (lazy so
+// we never invoke crypto.randomBytes at module scope on Cloudflare Workers).
+let devFallbackSecret: string | null = null;
 
 function getOwnerSecret(): string | null {
   const secret = process.env.AUTH_SECRET?.trim();
   if (secret && secret.length >= 16) return secret;
-  if (process.env.NODE_ENV !== "production") return DEV_FALLBACK_SECRET;
+  if (process.env.NODE_ENV !== "production") {
+    if (!devFallbackSecret) {
+      devFallbackSecret = crypto.randomBytes(32).toString("hex");
+    }
+    return devFallbackSecret;
+  }
   return null;
 }
 

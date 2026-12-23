@@ -28,11 +28,21 @@ export function isDisposableEmail(email: string): boolean {
 }
 
 export function generateSixDigitOtp(): string {
-  return crypto.randomInt(0, 1_000_000).toString().padStart(6, "0");
+  // Use Web Crypto API so it works identically in Node.js and Cloudflare Workers
+  const buf = new Uint32Array(1);
+  const limit = 4_294_000_000; // largest multiple of 1_000_000 <= 2^32
+  let val = 0;
+  do {
+    globalThis.crypto.getRandomValues(buf);
+    val = buf[0];
+  } while (val >= limit);
+  return (val % 1_000_000).toString().padStart(6, "0");
 }
 
 export function generateSalt(): string {
-  return crypto.randomBytes(16).toString("hex");
+  const bytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 export function hashOtpCode(code: string, salt: string): string {
@@ -118,11 +128,23 @@ export async function issueEmailOtp(params: {
     };
   }
 
-  // Invalidate any prior unconsumed codes for this identity & purpose
-  await prisma.otpCode.updateMany({
+  // Invalidate any prior unconsumed codes for this identity & purpose.
+  // Use findMany + update instead of updateMany because PrismaNeonHttp does not
+  // support the implicit transaction that Prisma 6 wraps around updateMany.
+  const priorCodes = await prisma.otpCode.findMany({
     where: { identity, purpose: params.purpose, consumedAt: null },
-    data: { consumedAt: now },
+    select: { id: true },
   });
+  if (priorCodes.length > 0) {
+    await Promise.all(
+      priorCodes.map((row) =>
+        prisma.otpCode.update({
+          where: { id: row.id },
+          data: { consumedAt: now },
+        })
+      )
+    );
+  }
 
   const code = generateSixDigitOtp();
   const salt = generateSalt();
