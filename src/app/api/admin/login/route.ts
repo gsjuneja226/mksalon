@@ -136,6 +136,9 @@ export async function POST(req: NextRequest) {
         { status: 500 }
       );
     }
-    return NextResponse.json({ error: "Unable to sign in right now." }, { status: 500 });
+    return NextResponse.json(
+      { error: msg ? `Unable to sign in right now (${msg.slice(0, 160)})` : "Unable to sign in right now." },
+      { status: 500 }
+    );
   }
 }
