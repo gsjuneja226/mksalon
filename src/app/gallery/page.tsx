@@ -118,6 +118,33 @@ const DEMO_GALLERY: GalleryItem[] = [
     caption: "Full view of our Pickerington beauty studio.",
     aspect: "wide",
   },
+  {
+    id: "gal-13",
+    title: "Permanent Powder Brows (Before, After & Healed)",
+    category: "Brows",
+    imageUrl: "/images/salon/permanent%20eyebrows%20(powder).jpeg",
+    altText: "Permanent powder eyebrows before, after, and healed results",
+    caption: "Soft, natural-looking ombré powder brows shown before, immediately after, and healed.",
+    aspect: "wide",
+  },
+  {
+    id: "gal-14",
+    title: "Eyebrow Lamination Before & After",
+    category: "Brows",
+    imageUrl: "/images/salon/Eyebrow%20lamination%20before%20and%20after.jpeg",
+    altText: "Eyebrow lamination before and after transformation",
+    caption: "Crisp, lifted, and defined brows after lamination and precision shaping.",
+    aspect: "tall",
+  },
+  {
+    id: "gal-15",
+    title: "Laminated & Tinted Brows Close-Up",
+    category: "Brows",
+    imageUrl: "/images/salon/laminated-tinted-eyebrows-closeup.jpg",
+    altText: "Close-up of laminated and tinted eyebrows",
+    caption: "Fluffy, soft, naturally tinted laminated brows with clean definition.",
+    aspect: "square",
+  },
 ];
 
 async function getGalleryItems(): Promise<GalleryItem[]> {

@@ -106,9 +106,8 @@ function buildOrderedFallbackReply(userText: string): string {
       `MK Salon & Spa — Location & Hours:\n` +
       `1. Address: ${SALON_CONFIG.address.full}\n` +
       `2. Phone: ${SALON_CONFIG.phone.display} | Email: ${SALON_CONFIG.email.display}\n` +
-      `3. Monday: 10:00 AM – 3:00 PM\n` +
-      `4. Tue – Sat: 10:00 AM – 6:00 PM\n` +
-      `5. Sunday: Closed`
+      `3. Mon – Sat: 10:00 AM – 6:00 PM\n` +
+      `4. Sunday: Closed`
     );
   }
 

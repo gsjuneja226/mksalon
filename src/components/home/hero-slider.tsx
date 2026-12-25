@@ -8,24 +8,30 @@ import { cn } from "@/lib/utils";
 const SLIDES = [
   {
     id: "slide-1",
-    image: "/images/salon/brows-3.jpg",
-    title: "Brows, Lashes & Facials",
-    ctaHref: "/book",
-  },
-  {
-    id: "slide-2",
-    image: "/images/salon/pmu-1.jpg",
-    title: "Permanent Makeup & Lip Blush",
+    image: "/images/salon/permanent%20eyebrows%20(powder).jpeg",
+    title: "Permanent Powder Brows",
     ctaHref: "/services#permanent-makeup",
   },
   {
+    id: "slide-2",
+    image: "/images/salon/Eyebrow%20lamination%20before%20and%20after.jpeg",
+    title: "Brow Lamination Before & After",
+    ctaHref: "/services#threading",
+  },
+  {
     id: "slide-3",
+    image: "/images/salon/laminated-tinted-eyebrows-closeup.jpg",
+    title: "Laminated & Tinted Brows",
+    ctaHref: "/book",
+  },
+  {
+    id: "slide-4",
     image: "/images/salon/headspa-1.jpg",
     title: "Japanese Head Spa & Massages",
     ctaHref: "/services#massages",
   },
   {
-    id: "slide-4",
+    id: "slide-5",
     image: "/images/salon/facial-2.jpg",
     title: "Hydra-Facials & Skin Care",
     ctaHref: "/services#facials",

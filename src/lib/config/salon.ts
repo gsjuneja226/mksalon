@@ -23,8 +23,8 @@ export const SALON_CONFIG = {
     isDemo: false,
   },
   phone: {
-    display: "+1 (909) 641-8116",
-    href: "tel:+19096418116",
+    display: "+1 (614) 825-2255",
+    href: "tel:+16148252255",
     isDemo: false,
   },
   email: {
@@ -44,9 +44,9 @@ export const SALON_CONFIG = {
     facebook: "https://www.facebook.com/mksalonandspapickerington",
     yelp: "https://www.yelp.com/biz/mk-threading-and-waxing-pickerington",
   },
-  hoursSummary: "Mon 10am–3pm · Tue–Sat 10am–6pm · Sun Closed",
+  hoursSummary: "Mon–Sat 10am–6pm · Sun Closed",
   weeklyHours: [
-    { day: "Monday", dayOfWeek: 1, openTime: "10:00", closeTime: "15:00", label: "10:00 AM – 3:00 PM" },
+    { day: "Monday", dayOfWeek: 1, openTime: "10:00", closeTime: "18:00", label: "10:00 AM – 6:00 PM" },
     { day: "Tuesday", dayOfWeek: 2, openTime: "10:00", closeTime: "18:00", label: "10:00 AM – 6:00 PM" },
     { day: "Wednesday", dayOfWeek: 3, openTime: "10:00", closeTime: "18:00", label: "10:00 AM – 6:00 PM" },
     { day: "Thursday", dayOfWeek: 4, openTime: "10:00", closeTime: "18:00", label: "10:00 AM – 6:00 PM" },

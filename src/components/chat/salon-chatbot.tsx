@@ -59,7 +59,7 @@ export function SalonChatbot() {
           role: "model",
           text:
             data.reply ||
-            "Please call us at +1 (909) 641-8116 or visit /book to reserve your spot.",
+            "Please call us at +1 (614) 825-2255 or visit /book to reserve your spot.",
         },
       ]);
     } catch {
@@ -67,7 +67,7 @@ export function SalonChatbot() {
         ...prev,
         {
           role: "model",
-          text: "Unable to reach the assistant right now. Please call +1 (909) 641-8116.",
+          text: "Unable to reach the assistant right now. Please call +1 (614) 825-2255.",
         },
       ]);
     } finally {

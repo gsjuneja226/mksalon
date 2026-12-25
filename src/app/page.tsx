@@ -19,14 +19,30 @@ export const revalidate = 300;
 const HOME_GALLERY_FALLBACK: HomeGalleryTile[] = [
   {
     id: "hg-1",
-    title: "Feathered Brow Lamination",
+    title: "Permanent Powder Brows",
     category: "Brows",
-    imageUrl: "/images/salon/brows-1.jpg",
-    altText: "Feathered brow lamination and threading",
-    caption: "Softly lifted arches with organic cotton threading and keratin finish.",
+    imageUrl: "/images/salon/permanent%20eyebrows%20(powder).jpeg",
+    altText: "Permanent powder eyebrows before, after, and healed results",
+    caption: "Soft, natural-looking ombré powder brows before, after, and healed.",
   },
   {
     id: "hg-2",
+    title: "Eyebrow Lamination Before & After",
+    category: "Brows",
+    imageUrl: "/images/salon/Eyebrow%20lamination%20before%20and%20after.jpeg",
+    altText: "Eyebrow lamination before and after transformation",
+    caption: "Crisp, lifted, and defined brows after lamination and shaping.",
+  },
+  {
+    id: "hg-3",
+    title: "Laminated & Tinted Brows",
+    category: "Brows",
+    imageUrl: "/images/salon/laminated-tinted-eyebrows-closeup.jpg",
+    altText: "Close-up of laminated and tinted eyebrows",
+    caption: "Fluffy, naturally tinted laminated brows with clean definition.",
+  },
+  {
+    id: "hg-4",
     title: "Weightless Classic Lashes",
     category: "Lashes",
     imageUrl: "/images/salon/lashes-1.jpg",
@@ -34,7 +50,7 @@ const HOME_GALLERY_FALLBACK: HomeGalleryTile[] = [
     caption: "One-to-one ultra-fine extensions for effortless daily definition.",
   },
   {
-    id: "hg-3",
+    id: "hg-5",
     title: "Signature Calm Facial",
     category: "Facials",
     imageUrl: "/images/salon/facial-1.jpg",
@@ -42,7 +58,7 @@ const HOME_GALLERY_FALLBACK: HomeGalleryTile[] = [
     caption: "Lymphatic sculpting massage and barrier-kind botanical mask.",
   },
   {
-    id: "hg-4",
+    id: "hg-6",
     title: "Japanese Head Spa",
     category: "Massages",
     imageUrl: "/images/salon/headspa-1.jpg",
@@ -50,7 +66,7 @@ const HOME_GALLERY_FALLBACK: HomeGalleryTile[] = [
     caption: "Restorative scalp mist, waterfall rinse, and neck & shoulder massage.",
   },
   {
-    id: "hg-5",
+    id: "hg-7",
     title: "MK Salon & Spa Storefront",
     category: "Studio",
     imageUrl: "/images/salon/WhatsApp%20Image%202026-12-22%20at%2010.10.46%20AM.jpeg",
@@ -58,28 +74,12 @@ const HOME_GALLERY_FALLBACK: HomeGalleryTile[] = [
     caption: "Visit us at 7905 Refugee Rd in Pickerington, Ohio.",
   },
   {
-    id: "hg-6",
-    title: "Lash Lift & Tint",
-    category: "Lashes",
-    imageUrl: "/images/salon/lashes-2.jpg",
-    altText: "Lash lift and tint close-up",
-    caption: "Natural root lift with deep black-brown tint lasting 6–8 weeks.",
-  },
-  {
-    id: "hg-7",
+    id: "hg-8",
     title: "Threading & Styling Floor",
     category: "Studio",
     imageUrl: "/images/salon/WhatsApp%20Image%202026-12-22%20at%2010.10.47%20AM%20(2).jpeg",
     altText: "MK Salon & Spa interior styling and threading floor",
     caption: "Clean, sunlit stations designed for comfort and precision.",
-  },
-  {
-    id: "hg-8",
-    title: "Permanent Makeup & Lip Blush",
-    category: "PMU",
-    imageUrl: "/images/salon/pmu-1.jpg",
-    altText: "Permanent makeup powder brows and lip blush artistry",
-    caption: "Natural ombré powder brows and custom lip blush.",
   },
 ];
 
