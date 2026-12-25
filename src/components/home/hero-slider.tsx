@@ -5,36 +5,54 @@ import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const SLIDES = [
+const SLIDES: {
+  id: string;
+  image: string;
+  title: string;
+  ctaHref: string;
+  fit: "contain" | "cover";
+}[] = [
   {
     id: "slide-1",
     image: "/images/salon/permanent%20eyebrows%20(powder).jpeg",
     title: "Permanent Powder Brows",
     ctaHref: "/services#permanent-makeup",
+    fit: "contain",
   },
   {
     id: "slide-2",
     image: "/images/salon/Eyebrow%20lamination%20before%20and%20after.jpeg",
     title: "Brow Lamination Before & After",
     ctaHref: "/services#threading",
+    fit: "contain",
   },
   {
     id: "slide-3",
-    image: "/images/salon/laminated-tinted-eyebrows-closeup.jpg",
-    title: "Laminated & Tinted Brows",
-    ctaHref: "/book",
+    image: "/images/salon/Eyebrow%20threading%20before%20and%20after.jpeg",
+    title: "Eyebrow Threading Before & After",
+    ctaHref: "/services#threading",
+    fit: "contain",
   },
   {
     id: "slide-4",
-    image: "/images/salon/headspa-1.jpg",
-    title: "Japanese Head Spa & Massages",
-    ctaHref: "/services#massages",
+    image: "/images/salon/laminated-tinted-eyebrows-closeup.jpg",
+    title: "Laminated & Tinted Brows",
+    ctaHref: "/book",
+    fit: "cover",
   },
   {
     id: "slide-5",
+    image: "/images/salon/headspa-1.jpg",
+    title: "Japanese Head Spa & Massages",
+    ctaHref: "/services#massages",
+    fit: "cover",
+  },
+  {
+    id: "slide-6",
     image: "/images/salon/facial-2.jpg",
     title: "Hydra-Facials & Skin Care",
     ctaHref: "/services#facials",
+    fit: "cover",
   },
 ];
 
@@ -86,14 +104,27 @@ export function HeroSlider() {
           style={{ transform: `translateX(-${index * 100}%)` }}
         >
           {SLIDES.map((slide, idx) => (
-            <div key={slide.id} className="relative h-full w-full shrink-0">
+            <div key={slide.id} className="relative h-full w-full shrink-0 overflow-hidden bg-[#1a1817]">
+              {slide.fit === "contain" && (
+                <Image
+                  src={slide.image}
+                  alt=""
+                  aria-hidden="true"
+                  fill
+                  sizes="(max-width: 768px) 100vw, 1152px"
+                  className="scale-110 object-cover opacity-45 blur-xl"
+                />
+              )}
               <Image
                 src={slide.image}
                 alt={slide.title}
                 fill
                 priority={idx === 0}
                 sizes="(max-width: 768px) 100vw, 1152px"
-                className="object-cover"
+                className={cn(
+                  "relative z-10",
+                  slide.fit === "contain" ? "object-contain" : "object-cover"
+                )}
               />
             </div>
           ))}

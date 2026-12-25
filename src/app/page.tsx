@@ -35,19 +35,19 @@ const HOME_GALLERY_FALLBACK: HomeGalleryTile[] = [
   },
   {
     id: "hg-3",
+    title: "Eyebrow Threading Before & After",
+    category: "Brows",
+    imageUrl: "/images/salon/Eyebrow%20threading%20before%20and%20after.jpeg",
+    altText: "Eyebrow threading before and after shaping",
+    caption: "Clean, symmetrical arches achieved with precision cotton threading.",
+  },
+  {
+    id: "hg-4",
     title: "Laminated & Tinted Brows",
     category: "Brows",
     imageUrl: "/images/salon/laminated-tinted-eyebrows-closeup.jpg",
     altText: "Close-up of laminated and tinted eyebrows",
     caption: "Fluffy, naturally tinted laminated brows with clean definition.",
-  },
-  {
-    id: "hg-4",
-    title: "Weightless Classic Lashes",
-    category: "Lashes",
-    imageUrl: "/images/salon/lashes-1.jpg",
-    altText: "Weightless classic lash extensions application",
-    caption: "One-to-one ultra-fine extensions for effortless daily definition.",
   },
   {
     id: "hg-5",

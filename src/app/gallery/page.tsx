@@ -145,6 +145,15 @@ const DEMO_GALLERY: GalleryItem[] = [
     caption: "Fluffy, soft, naturally tinted laminated brows with clean definition.",
     aspect: "square",
   },
+  {
+    id: "gal-16",
+    title: "Eyebrow Threading Before & After",
+    category: "Brows",
+    imageUrl: "/images/salon/Eyebrow%20threading%20before%20and%20after.jpeg",
+    altText: "Eyebrow threading before and after shaping",
+    caption: "Clean, symmetrical arches achieved with precision organic cotton threading.",
+    aspect: "wide",
+  },
 ];
 
 async function getGalleryItems(): Promise<GalleryItem[]> {
