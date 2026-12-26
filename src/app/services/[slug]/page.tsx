@@ -10,7 +10,7 @@ import { SALON_CONFIG } from "@/lib/config/salon";
 import { getPublicServices } from "@/lib/db/public-data";
 import { cn, formatCurrency, formatDuration } from "@/lib/utils";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export async function generateMetadata({
   params,

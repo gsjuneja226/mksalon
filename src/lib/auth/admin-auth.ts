@@ -55,19 +55,94 @@ export async function getOwnerDbUser() {
   });
 }
 
+const PBKDF2_ITERATIONS = 50_000;
+
+export async function hashOwnerPasswordFast(password: string): Promise<string> {
+  const saltBytes = new Uint8Array(16);
+  globalThis.crypto.getRandomValues(saltBytes);
+  const key = await globalThis.crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+  const derived = await globalThis.crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: saltBytes, iterations: PBKDF2_ITERATIONS, hash: "SHA-256" },
+    key,
+    256
+  );
+  const saltHex = Array.from(saltBytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const hashHex = Array.from(new Uint8Array(derived), (b) =>
+    b.toString(16).padStart(2, "0")
+  ).join("");
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${saltHex}$${hashHex}`;
+}
+
+async function verifyPbkdf2Hash(password: string, stored: string): Promise<boolean> {
+  const parts = stored.split("$");
+  if (parts.length !== 4 || parts[0] !== "pbkdf2") return false;
+  const iterations = Number(parts[1]);
+  const saltHex = parts[2];
+  const expectedHex = parts[3];
+  if (!Number.isFinite(iterations) || iterations <= 0 || saltHex.length % 2 !== 0) {
+    return false;
+  }
+  const saltBytes = new Uint8Array(saltHex.length / 2);
+  for (let i = 0; i < saltBytes.length; i++) {
+    saltBytes[i] = parseInt(saltHex.slice(i * 2, i * 2 + 2), 16);
+  }
+  const key = await globalThis.crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+  const derived = await globalThis.crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: saltBytes, iterations, hash: "SHA-256" },
+    key,
+    256
+  );
+  const actualBuf = Buffer.from(new Uint8Array(derived));
+  const expectedBuf = Buffer.from(expectedHex, "hex");
+  if (actualBuf.length !== expectedBuf.length) return false;
+  return crypto.timingSafeEqual(actualBuf, expectedBuf);
+}
+
 export async function verifyOwnerPassword(input: string): Promise<{
   ok: boolean;
   ownerUser: { id: string; email: string; name: string } | null;
 }> {
   if (!input) return { ok: false, ownerUser: null };
 
-  // 1. Primary: bcrypt verification against the OWNER User row in Postgres
-  //    (supports changing password directly inside /admin without redeploying).
+  // 1. Primary: native Web Crypto PBKDF2 (fast <1ms on Cloudflare Workers) or
+  //    legacy bcrypt verification against the OWNER User row in Postgres.
   try {
     const owner = await getOwnerDbUser();
+    if (owner?.passwordHash?.startsWith("pbkdf2$")) {
+      const match = await verifyPbkdf2Hash(input, owner.passwordHash);
+      if (match) {
+        return {
+          ok: true,
+          ownerUser: { id: owner.id, email: owner.email, name: owner.name || "Mikky Kaur" },
+        };
+      }
+      return { ok: false, ownerUser: null };
+    }
     if (owner?.passwordHash && owner.passwordHash.startsWith("$2")) {
       const match = await bcrypt.compare(input, owner.passwordHash);
       if (match) {
+        // Transparently upgrade legacy bcrypt hash to native Web Crypto PBKDF2
+        try {
+          const fastHash = await hashOwnerPasswordFast(input);
+          await prisma.user.update({
+            where: { id: owner.id },
+            data: { passwordHash: fastHash },
+          });
+        } catch {
+          // Non-fatal if upgrade write fails
+        }
         return {
           ok: true,
           ownerUser: { id: owner.id, email: owner.email, name: owner.name || "Mikky Kaur" },

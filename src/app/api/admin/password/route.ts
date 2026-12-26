@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { recordAuditLog } from "@/lib/db/audit";
@@ -9,6 +8,7 @@ import {
   OWNER_EMAIL,
   OWNER_SESSION_MAX_AGE_SECONDS,
   getOwnerDbUser,
+  hashOwnerPasswordFast,
   isSameOriginRequest,
   requireAdminSession,
   signOwnerSessionToken,
@@ -51,9 +51,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Use cost 6 so bcrypt stays fast within Cloudflare Workers' 10ms CPU limit
-    // (admin login is also protected by 5-attempt lockout + 24h email OTP).
-    const passwordHash = await bcrypt.hash(parsed.data.newPassword, 6);
+    // Native Web Crypto PBKDF2-SHA256 (<1ms CPU on Cloudflare Workers).
+    const passwordHash = await hashOwnerPasswordFast(parsed.data.newPassword);
     const existing = await getOwnerDbUser();
 
     const updatedOwner = existing

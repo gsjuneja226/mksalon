@@ -6,6 +6,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { requireAdminSession } from "@/lib/auth/admin-auth";
 import { recordAuditLog } from "@/lib/db/audit";
+import { clearPublicDataCache } from "@/lib/db/public-data";
 import { SALON_CONFIG } from "@/lib/config/salon";
 import { buildBookingEmailHtml, sendLoggedEmail } from "@/lib/email/notifications";
 
@@ -138,6 +139,7 @@ export async function POST(req: NextRequest) {
     after: created,
   });
 
+  clearPublicDataCache();
   revalidatePath("/");
   revalidatePath("/book");
   revalidatePath("/admin");

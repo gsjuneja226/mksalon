@@ -5,6 +5,11 @@ import { prisma } from "@/lib/db/prisma";
 
 const COOKIE_NAME = "mk_customer_session";
 const SESSION_TTL_DAYS = 30;
+const CLERK_PROFILE_CACHE_TTL_MS = 10 * 60 * 1000;
+const clerkProfileCache = new Map<
+  string,
+  { email: string; name: string; verified: boolean; expiresAt: number }
+>();
 
 function hashSessionToken(token: string): string {
   const secret = process.env.CUSTOMER_SESSION_SECRET || "dev-customer-session-secret";
@@ -55,30 +60,72 @@ export async function isClerkCustomerSession(): Promise<boolean> {
 export async function getCurrentCustomer() {
   try {
     if (process.env.CLERK_SECRET_KEY && process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
-      const { userId } = await clerkAuth();
+      const { userId, sessionClaims } = await clerkAuth();
       if (userId) {
-        const user = await currentUser();
-        const email = (
-          user?.primaryEmailAddress?.emailAddress ||
-          user?.emailAddresses?.[0]?.emailAddress
-        )
-          ?.trim()
-          .toLowerCase();
+        let email = "";
+        let primaryVerified = false;
+        let clerkName = "";
+
+        // 1. Check short-lived in-isolate cache first to skip extra currentUser() API calls
+        const cached = clerkProfileCache.get(userId);
+        if (cached && cached.expiresAt > Date.now()) {
+          email = cached.email;
+          primaryVerified = cached.verified;
+          clerkName = cached.name;
+        } else {
+          // 2. Check sessionClaims before falling back to Clerk's currentUser() fetch
+          const claims = sessionClaims as Record<string, unknown> | null | undefined;
+          const claimEmail =
+            typeof claims?.email === "string"
+              ? claims.email.trim().toLowerCase()
+              : typeof claims?.primary_email_address === "string"
+                ? claims.primary_email_address.trim().toLowerCase()
+                : "";
+
+          if (claimEmail) {
+            email = claimEmail;
+            primaryVerified = true;
+            clerkName =
+              typeof claims?.name === "string" && claims.name.trim()
+                ? claims.name.trim()
+                : email.split("@")[0];
+          } else {
+            const user = await currentUser();
+            email =
+              (
+                user?.primaryEmailAddress?.emailAddress ||
+                user?.emailAddresses?.[0]?.emailAddress
+              )
+                ?.trim()
+                .toLowerCase() || "";
+
+            primaryVerified =
+              user?.primaryEmailAddress?.verification?.status === "verified" ||
+              user?.emailAddresses?.some(
+                (e) =>
+                  e.emailAddress.trim().toLowerCase() === email &&
+                  e.verification?.status === "verified"
+              ) ||
+              false;
+
+            clerkName =
+              [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim() ||
+              user?.username ||
+              email.split("@")[0];
+          }
+
+          if (email) {
+            if (clerkProfileCache.size > 500) clerkProfileCache.clear();
+            clerkProfileCache.set(userId, {
+              email,
+              name: clerkName,
+              verified: primaryVerified,
+              expiresAt: Date.now() + CLERK_PROFILE_CACHE_TTL_MS,
+            });
+          }
+        }
 
         if (email) {
-          const primaryVerified =
-            user?.primaryEmailAddress?.verification?.status === "verified" ||
-            user?.emailAddresses?.some(
-              (e) =>
-                e.emailAddress.trim().toLowerCase() === email &&
-                e.verification?.status === "verified"
-            ) ||
-            false;
-
-          const clerkName =
-            [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim() ||
-            user?.username ||
-            email.split("@")[0];
 
           const existing = await prisma.customer.findUnique({ where: { email } });
           if (existing) {
