@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: `Explore brow threading, brow lamination, classic and volume lash extensions, lash lifts, and restorative facials at ${SALON_CONFIG.name} in ${SALON_CONFIG.address.city}.`,
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export default async function ServicesPage() {
   const [categories, services] = await Promise.all([

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   description: "Frequently asked questions, cancellation policy, late arrival grace period, and booking guidelines at MK Salon & Spa.",
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export default async function FaqPage() {
   const faqs = await getPublicFaqs();

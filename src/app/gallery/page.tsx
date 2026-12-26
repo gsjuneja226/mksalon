@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   description: "Explore brow shaping, lash sets, and our calm treatment spaces at MK Salon & Spa.",
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 const DEMO_GALLERY: GalleryItem[] = [
   {

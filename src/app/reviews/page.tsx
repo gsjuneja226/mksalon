@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   description: "Read guest experiences at MK Salon & Spa for brows, lashes, and facials.",
 };
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export default async function ReviewsPage() {
   const reviews = await getPublicReviews();
