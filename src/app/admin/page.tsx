@@ -30,6 +30,8 @@ function getFriendlyStatus(status: string): {
       return { label: "Completed", variant: "default" };
     case "NO_SHOW":
       return { label: "No-show", variant: "danger" };
+    case "EXPIRED":
+      return { label: "Expired", variant: "default" };
     default:
       return { label: "Cancelled", variant: "default" };
   }
@@ -72,7 +74,10 @@ export default async function AdminDashboardPage() {
         select: { id: true, status: true, totalPriceCents: true },
       }),
       prisma.booking.findMany({
-        where: { status: BookingStatus.PENDING_APPROVAL },
+        where: {
+          status: BookingStatus.PENDING_APPROVAL,
+          startTime: { gte: now },
+        },
         include: { customer: true, items: true },
         orderBy: { startTime: "asc" },
         take: 25,
@@ -284,7 +289,11 @@ export default async function AdminDashboardPage() {
           ) : (
             <div className="space-y-2.5">
               {todayBookings.map((b) => {
-                const st = getFriendlyStatus(b.status);
+                const effectiveStatus =
+                  b.status === BookingStatus.PENDING_APPROVAL && b.startTime < now
+                    ? BookingStatus.EXPIRED
+                    : b.status;
+                const st = getFriendlyStatus(effectiveStatus);
                 return (
                   <div
                     key={b.id}

@@ -49,11 +49,11 @@ export async function GET(req: NextRequest) {
     results.statusReverted += 1;
   }
 
-  // 2. Auto-expire PENDING_APPROVAL bookings past pendingExpiresAt
+  // 2. Auto-expire PENDING_APPROVAL bookings only once current time exceeds startTime (Ohio time)
   const expiredPending = await prisma.booking.findMany({
     where: {
       status: BookingStatus.PENDING_APPROVAL,
-      pendingExpiresAt: { lte: now },
+      startTime: { lt: now },
     },
     include: { customer: true, staff: true, items: true },
   });
@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
       relatedBookingId: bk.id,
       html: buildBookingEmailHtml({
         heading: "Your booking request expired",
-        intro: "We were unable to confirm your request within the approval window. Please choose a new time online or call us.",
+        intro: "The requested appointment time passed before we could confirm it. Please choose a new time online or call us.",
         reference: bk.reference,
         servicesLabel: bk.items.map((i) => i.serviceNameSnapshot).join(" + "),
         dateTimeLabel: formatInTimeZone(

@@ -230,4 +230,123 @@ describe("computeDayAvailability", () => {
     );
     expect(res.slots).toEqual([]);
   });
+
+  it("blocks dates beyond the 2-day rolling booking window in Ohio time", () => {
+    const res = computeDayAvailability(
+      baseInput({
+        dateStr: "2026-12-29", // 3 days after Dec 26
+        now: fromZonedTime("2026-12-26T10:00:00", TZ),
+        bookingWindow: {
+          openFromDateStr: null,
+          openUntilDateStr: null,
+          rollingMaxAdvanceDays: 2,
+        },
+        workingHours: [
+          {
+            scope: "STORE",
+            staffId: null,
+            dayOfWeek: 2, // Tuesday
+            isOpen: true,
+            openTime: "10:00",
+            closeTime: "18:00",
+            breakStart: null,
+            breakEnd: null,
+          },
+        ],
+      })
+    );
+    expect(res.available).toBe(false);
+    expect(res.disabledReason).toBe("Bookings are open for the next 2 days only");
+  });
+
+  it("allows booking on day +2 within Ohio salon hours", () => {
+    const res = computeDayAvailability(
+      baseInput({
+        dateStr: "2026-12-28", // Monday, 2 days after Saturday Dec 26
+        now: fromZonedTime("2026-12-26T22:00:00", TZ),
+        bookingWindow: {
+          openFromDateStr: null,
+          openUntilDateStr: null,
+          rollingMaxAdvanceDays: 2,
+        },
+        workingHours: [
+          {
+            scope: "STORE",
+            staffId: null,
+            dayOfWeek: 1, // Monday
+            isOpen: true,
+            openTime: "10:00",
+            closeTime: "18:00",
+            breakStart: null,
+            breakEnd: null,
+          },
+        ],
+      })
+    );
+    expect(res.available).toBe(true);
+    expect(res.slots[0]?.label).toBe("10:00 AM");
+    expect(res.slots[res.slots.length - 1]?.label).toBe("5:30 PM");
+  });
+
+  it("prevents overlapping with an existing booking buffer window", () => {
+    const res = computeDayAvailability(
+      baseInput({
+        staffList: [{ id: "st-1", name: "Maya", qualifiedServiceIds: ["srv-brow"] }],
+        existingBookings: [
+          {
+            id: "bk-buf",
+            staffId: "st-1",
+            startTime: fromZonedTime("2026-12-21T10:00:00", TZ),
+            endTime: fromZonedTime("2026-12-21T10:30:00", TZ),
+            serviceIds: ["srv-brow"],
+            bufferMinutes: 15, // Holds until 10:45 AM
+          },
+        ],
+      })
+    );
+    expect(res.slots.map((s) => s.label)).toEqual(["11:00 AM", "11:30 AM"]);
+  });
+
+  it("does not apply a stricter service cap to a different combined service", () => {
+    const res = computeDayAvailability(
+      baseInput({
+        services: [
+          {
+            id: "srv-brow",
+            durationMinutes: 15,
+            bufferMinutes: 0,
+            maxConcurrent: 2,
+            allowedDaysOfWeek: [1],
+            openFromDateStr: null,
+            openUntilDateStr: null,
+          },
+          {
+            id: "srv-lash",
+            durationMinutes: 15,
+            bufferMinutes: 0,
+            maxConcurrent: 1,
+            allowedDaysOfWeek: [1],
+            openFromDateStr: null,
+            openUntilDateStr: null,
+          },
+        ],
+        staffList: [
+          { id: "st-1", name: "Maya", qualifiedServiceIds: ["srv-brow", "srv-lash"] },
+          { id: "st-2", name: "Sofia", qualifiedServiceIds: ["srv-brow", "srv-lash"] },
+        ],
+        existingBookings: [
+          {
+            id: "bk-brow",
+            staffId: "st-1",
+            startTime: fromZonedTime("2026-12-21T10:00:00", TZ),
+            endTime: fromZonedTime("2026-12-21T10:30:00", TZ),
+            serviceIds: ["srv-brow"],
+            bufferMinutes: 0,
+          },
+        ],
+      })
+    );
+    // srv-brow has 1/2 used and srv-lash has 0/1 used, so Sofia can take 10:00 AM
+    expect(res.slots.map((s) => s.label)).toContain("10:00 AM");
+  });
 });

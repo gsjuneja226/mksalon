@@ -1,4 +1,4 @@
-import { BookingStatus, WalkInStatus } from "@prisma/client";
+import { WalkInStatus } from "@prisma/client";
 import { fromZonedTime } from "date-fns-tz";
 import { prisma } from "@/lib/db/prisma";
 import { SALON_CONFIG } from "@/lib/config/salon";
@@ -6,6 +6,7 @@ import {
   computeDayAvailability,
   type DayAvailabilityResult,
 } from "./engine";
+import { ACTIVE_BOOKING_STATUSES } from "./overlap";
 
 export async function getDayAvailabilityFromDb(params: {
   dateStr: string;
@@ -56,14 +57,9 @@ export async function getDayAvailabilityFromDb(params: {
       prisma.setting.findMany(),
       prisma.booking.findMany({
         where: {
-          startTime: { gte: dayStartUtc, lte: dayEndUtc },
-          status: {
-            in: [
-              BookingStatus.CONFIRMED,
-              BookingStatus.PENDING_APPROVAL,
-              BookingStatus.RESCHEDULE_PROPOSED,
-            ],
-          },
+          startTime: { lt: dayEndUtc },
+          endTime: { gt: dayStartUtc },
+          status: { in: ACTIVE_BOOKING_STATUSES },
         },
         include: { items: true },
       }),
@@ -187,7 +183,7 @@ export async function getDayAvailabilityFromDb(params: {
       openUntilDateStr: bookingWindow?.openUntilDate
         ? bookingWindow.openUntilDate.toISOString().slice(0, 10)
         : null,
-      rollingMaxAdvanceDays: bookingWindow?.rollingMaxAdvanceDays ?? 60,
+      rollingMaxAdvanceDays: bookingWindow?.rollingMaxAdvanceDays ?? 2,
       maxAdvanceHours: null,
     },
     existingBookings: [

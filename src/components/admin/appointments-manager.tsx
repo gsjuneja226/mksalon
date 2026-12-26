@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { fromZonedTime } from "date-fns-tz";
 import { Download, Plus, Phone, RefreshCw, Check, X, Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -41,6 +42,8 @@ function getFriendlyStatus(status: string): {
       return { label: "Completed", variant: "default" };
     case "NO_SHOW":
       return { label: "No-show", variant: "danger" };
+    case "EXPIRED":
+      return { label: "Expired", variant: "default" };
     case "CANCELLED_BY_ADMIN":
     case "CANCELLED_BY_CUSTOMER":
       return { label: "Cancelled", variant: "default" };
@@ -55,6 +58,7 @@ const FILTER_TABS = [
   { key: "CONFIRMED", label: "Booked" },
   { key: "COMPLETED", label: "Completed" },
   { key: "DECLINED", label: "Rejected" },
+  { key: "EXPIRED", label: "Expired" },
   { key: "CANCELLED", label: "Cancelled" },
 ];
 
@@ -83,12 +87,31 @@ function formatTimeRange(startIso: string, endIso: string) {
 export function AppointmentsManager({
   initialBookings,
   services,
+  serverNowIso,
 }: {
   initialBookings: BookingItem[];
   services: { id: string; name: string; durationMinutes: number }[];
+  serverNowIso?: string;
 }) {
   const router = useRouter();
   const [bookings, setBookings] = React.useState(initialBookings);
+  const [nowMs, setNowMs] = React.useState(() =>
+    serverNowIso ? new Date(serverNowIso).getTime() : 0
+  );
+
+  React.useEffect(() => {
+    setNowMs(Date.now());
+    const timer = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const getEffectiveStatus = React.useCallback(
+    (b: BookingItem) =>
+      b.status === "PENDING_APPROVAL" && nowMs > 0 && new Date(b.startTime).getTime() < nowMs
+        ? "EXPIRED"
+        : b.status,
+    [nowMs]
+  );
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("");
   const [showManual, setShowManual] = React.useState(false);
@@ -118,6 +141,7 @@ export function AppointmentsManager({
       }
       const data = (await res.json()) as { bookings: BookingItem[] };
       setBookings(data.bookings);
+      setNowMs(Date.now());
     } catch {
       setFeedback({ text: "Network error refreshing bookings.", isError: true });
     } finally {
@@ -181,7 +205,7 @@ export function AppointmentsManager({
           customerEmail,
           customerPhone,
           serviceIds: [serviceId],
-          startTimeIso: new Date(dateTimeLocal).toISOString(),
+          startTimeIso: fromZonedTime(dateTimeLocal, "America/New_York").toISOString(),
           source,
         }),
       });
@@ -209,12 +233,13 @@ export function AppointmentsManager({
     const q = search.trim().toLowerCase();
     return bookings
       .filter((b) => {
+        const effStatus = getEffectiveStatus(b);
         if (statusFilter === "CANCELLED") {
           return (
-            b.status === "CANCELLED_BY_ADMIN" || b.status === "CANCELLED_BY_CUSTOMER"
+            effStatus === "CANCELLED_BY_ADMIN" || effStatus === "CANCELLED_BY_CUSTOMER"
           );
         }
-        if (statusFilter && b.status !== statusFilter) return false;
+        if (statusFilter && effStatus !== statusFilter) return false;
         if (!q) return true;
         return (
           b.reference.toLowerCase().includes(q) ||
@@ -224,21 +249,24 @@ export function AppointmentsManager({
         );
       })
       .sort((a, b) => {
-        // Always pin PENDING_APPROVAL to the top
-        if (a.status === "PENDING_APPROVAL" && b.status !== "PENDING_APPROVAL") return -1;
-        if (b.status === "PENDING_APPROVAL" && a.status !== "PENDING_APPROVAL") return 1;
+        // Always pin active PENDING_APPROVAL to the top
+        const aPending = getEffectiveStatus(a) === "PENDING_APPROVAL";
+        const bPending = getEffectiveStatus(b) === "PENDING_APPROVAL";
+        if (aPending && !bPending) return -1;
+        if (bPending && !aPending) return 1;
         return new Date(b.startTime).getTime() - new Date(a.startTime).getTime();
       });
-  }, [bookings, search, statusFilter]);
+  }, [bookings, search, statusFilter, getEffectiveStatus]);
 
   function countForTab(key: string) {
     if (!key) return bookings.length;
     if (key === "CANCELLED") {
-      return bookings.filter(
-        (b) => b.status === "CANCELLED_BY_ADMIN" || b.status === "CANCELLED_BY_CUSTOMER"
-      ).length;
+      return bookings.filter((b) => {
+        const eff = getEffectiveStatus(b);
+        return eff === "CANCELLED_BY_ADMIN" || eff === "CANCELLED_BY_CUSTOMER";
+      }).length;
     }
-    return bookings.filter((b) => b.status === key).length;
+    return bookings.filter((b) => getEffectiveStatus(b) === key).length;
   }
 
   return (
@@ -332,7 +360,7 @@ export function AppointmentsManager({
               </select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">Date &amp; time</Label>
+              <Label className="text-xs">Date &amp; time (Ohio EST/EDT)</Label>
               <Input
                 type="datetime-local"
                 required
@@ -401,10 +429,11 @@ export function AppointmentsManager({
       ) : (
         <div className="space-y-3">
           {filtered.map((b) => {
-            const st = getFriendlyStatus(b.status);
+            const effStatus = getEffectiveStatus(b);
+            const st = getFriendlyStatus(effStatus);
             const t = formatTimeRange(b.startTime, b.endTime);
-            const isPending = b.status === "PENDING_APPROVAL";
-            const isBooked = b.status === "CONFIRMED";
+            const isPending = effStatus === "PENDING_APPROVAL";
+            const isBooked = effStatus === "CONFIRMED";
             return (
               <Card
                 key={b.id}

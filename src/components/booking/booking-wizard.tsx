@@ -41,12 +41,20 @@ interface BookingConfirmation {
 
 const DRAFT_STORAGE_KEY = "mk_booking_draft_v2";
 
-function getTodayDateStr(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+const MAX_ADVANCE_DAYS = 2;
+
+function getSalonTodayDateStr(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: SALON_CONFIG.timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function addDaysToDateStr(dateStr: string, days: number): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
 export function BookingWizard({
@@ -81,7 +89,9 @@ export function BookingWizard({
     }
     return [];
   });
-  const [selectedDate, setSelectedDate] = React.useState<string>(getTodayDateStr);
+  const todayDateStr = getSalonTodayDateStr();
+  const maxBookingDateStr = addDaysToDateStr(todayDateStr, MAX_ADVANCE_DAYS);
+  const [selectedDate, setSelectedDate] = React.useState<string>(todayDateStr);
   const [availability, setAvailability] = React.useState<DayAvailabilityResult | null>(null);
   const [loadingSlots, setLoadingSlots] = React.useState(false);
   const [selectedSlot, setSelectedSlot] = React.useState<AvailableSlot | null>(null);
@@ -118,9 +128,15 @@ export function BookingWizard({
         step: 1 | 2 | 3 | 4;
       };
       if (parsed.expiresAt > Date.now() && !preselectedServiceSlug) {
+        const minDate = getSalonTodayDateStr();
+        const maxDate = addDaysToDateStr(minDate, MAX_ADVANCE_DAYS);
+        const restoredDate =
+          parsed.selectedDate && parsed.selectedDate >= minDate && parsed.selectedDate <= maxDate
+            ? parsed.selectedDate
+            : minDate;
         setSelectedServiceIds(parsed.selectedServiceIds || []);
-        setSelectedDate(parsed.selectedDate || getTodayDateStr());
-        setSelectedSlot(parsed.selectedSlot || null);
+        setSelectedDate(restoredDate);
+        setSelectedSlot(restoredDate === parsed.selectedDate ? parsed.selectedSlot || null : null);
         setNotes(parsed.notes || "");
         if (parsed.step && parsed.step < 5) setStep(parsed.step);
       }
@@ -559,12 +575,13 @@ export function BookingWizard({
               <Input
                 id="booking-date"
                 type="date"
-                min={getTodayDateStr()}
+                min={todayDateStr}
+                max={maxBookingDateStr}
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
               />
               <p className="text-[11px] text-text-muted">
-                Choose any upcoming open date to book.
+                Open for today and the next 2 days ({SALON_CONFIG.hoursSummary}, Ohio time).
               </p>
             </div>
 
@@ -905,6 +922,7 @@ export function BookingWizard({
             </p>
             <p className="text-text-muted">
               {new Date(confirmation.startTime).toLocaleString("en-US", {
+                timeZone: SALON_CONFIG.timezone,
                 weekday: "long",
                 month: "long",
                 day: "numeric",

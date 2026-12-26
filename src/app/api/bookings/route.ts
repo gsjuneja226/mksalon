@@ -1,13 +1,20 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { BookingSource, BookingStatus, OtpPurpose, Prisma } from "@prisma/client";
-import { formatInTimeZone } from "date-fns-tz";
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { getCurrentCustomer, isClerkCustomerSession } from "@/lib/auth/customer-session";
 import { hashBookingDraft, verifyEmailOtp } from "@/lib/security/otp";
 import { generateBookingReference, generateRandomHex } from "@/lib/security/random";
 import { getDayAvailabilityFromDb } from "@/lib/availability/loader";
+import {
+  ACTIVE_BOOKING_STATUSES,
+  OVERLAP_LOOKBACK_MS,
+  getBookingBufferMinutes,
+  getEffectiveEndTime,
+  intervalsOverlap,
+} from "@/lib/availability/overlap";
 import { SALON_CONFIG } from "@/lib/config/salon";
 import { buildBookingEmailHtml, sendLoggedEmail } from "@/lib/email/notifications";
 
@@ -56,7 +63,6 @@ export async function POST(req: NextRequest) {
     const maxStrikes = Number(settingMap.get("maxNoShowStrikes") || "3");
     const maxActive = Number(settingMap.get("maxActiveBookingsPerCustomer") || "3");
     const maxPerDay = Number(settingMap.get("maxBookingsPerCustomerPerDay") || "2");
-    const pendingExpiryHours = Number(settingMap.get("pendingExpiryHours") || "12");
     const tz = settingMap.get("salonTimezone") || SALON_CONFIG.timezone;
 
     if (customer.blocked || customer.strikes >= maxStrikes) {
@@ -105,12 +111,15 @@ export async function POST(req: NextRequest) {
     const startTime = new Date(startTimeIso);
     const totalDurationMinutes = services.reduce((s, x) => s + x.durationMinutes, 0);
     const totalPriceCents = services.reduce((s, x) => s + x.priceCents, 0);
+    const maxBufferMinutes = services.reduce((max, x) => Math.max(max, x.bufferMinutes), 0);
     const endTime = new Date(startTime.getTime() + totalDurationMinutes * 60 * 1000);
+    const slotEffectiveEnd = getEffectiveEndTime(endTime, maxBufferMinutes);
     const dateStr = formatInTimeZone(startTime, tz, "yyyy-MM-dd");
 
     // All online customer bookings arrive as a request awaiting admin approval
+    // and only expire once the appointment startTime arrives in Ohio time.
     const bookingStatus = BookingStatus.PENDING_APPROVAL;
-    const pendingExpiresAt = new Date(Date.now() + pendingExpiryHours * 60 * 60 * 1000);
+    const pendingExpiresAt = startTime;
 
     // Check full availability BEFORE opening the WebSocket transaction so we
     // don't hold a Serializable transaction open across 14 HTTP queries.
@@ -158,11 +167,7 @@ export async function POST(req: NextRequest) {
       try {
         created = await prisma.$transaction(
           async (tx) => {
-            const activeStatuses: BookingStatus[] = [
-              BookingStatus.CONFIRMED,
-              BookingStatus.PENDING_APPROVAL,
-              BookingStatus.RESCHEDULE_PROPOSED,
-            ];
+            const activeStatuses = ACTIVE_BOOKING_STATUSES;
 
             const customerActiveCount = await tx.booking.count({
               where: {
@@ -175,20 +180,8 @@ export async function POST(req: NextRequest) {
               throw new Error("MAX_ACTIVE_BOOKINGS");
             }
 
-            const customerOverlap = await tx.booking.findFirst({
-              where: {
-                customerId: customer.id,
-                status: { in: activeStatuses },
-                startTime: { lt: endTime },
-                endTime: { gt: startTime },
-              },
-            });
-            if (customerOverlap) {
-              throw new Error("CUSTOMER_OVERLAP");
-            }
-
-            const dayStart = new Date(`${dateStr}T00:00:00.000Z`);
-            const dayEnd = new Date(`${dateStr}T23:59:59.999Z`);
+            const dayStart = fromZonedTime(`${dateStr}T00:00:00`, tz);
+            const dayEnd = fromZonedTime(`${dateStr}T23:59:59.999`, tz);
             const sameDayCount = await tx.booking.count({
               where: {
                 customerId: customer.id,
@@ -200,28 +193,52 @@ export async function POST(req: NextRequest) {
               throw new Error("MAX_PER_DAY");
             }
 
-            // Re-verify overlapping store/staff capacity inside the transaction
-            const overlappingCount = await tx.booking.count({
+            // Re-verify all overlaps (customer, store, per-service, staff) including buffer minutes
+            const lookbackStart = new Date(startTime.getTime() - OVERLAP_LOOKBACK_MS);
+            const candidates = await tx.booking.findMany({
               where: {
                 status: { in: activeStatuses },
-                startTime: { lt: endTime },
-                endTime: { gt: startTime },
+                startTime: { lt: slotEffectiveEnd },
+                endTime: { gt: lookbackStart },
+              },
+              select: {
+                customerId: true,
+                staffId: true,
+                startTime: true,
+                endTime: true,
+                items: {
+                  select: { serviceId: true, bufferMinutesSnapshot: true },
+                },
               },
             });
-            if (overlappingCount >= maxConcurrent) {
+
+            const overlapping = candidates.filter((b) =>
+              intervalsOverlap(
+                b.startTime,
+                getEffectiveEndTime(b.endTime, getBookingBufferMinutes(b.items)),
+                startTime,
+                slotEffectiveEnd
+              )
+            );
+
+            if (overlapping.some((b) => b.customerId === customer.id)) {
+              throw new Error("CUSTOMER_OVERLAP");
+            }
+
+            if (overlapping.length >= maxConcurrent) {
               return { conflict: true as const, alternatives: availability.slots.slice(0, 4) };
             }
 
-            const staffBusy = await tx.booking.findFirst({
-              where: {
-                staffId: matchedSlot.staffId,
-                status: { in: activeStatuses },
-                startTime: { lt: endTime },
-                endTime: { gt: startTime },
-              },
-              select: { id: true },
-            });
-            if (staffBusy) {
+            for (const srv of services) {
+              const sameServiceCount = overlapping.filter((b) =>
+                b.items.some((i) => i.serviceId === srv.id)
+              ).length;
+              if (sameServiceCount >= srv.maxConcurrent) {
+                return { conflict: true as const, alternatives: availability.slots.slice(0, 4) };
+              }
+            }
+
+            if (overlapping.some((b) => b.staffId === matchedSlot.staffId)) {
               return { conflict: true as const, alternatives: availability.slots.slice(0, 4) };
             }
 

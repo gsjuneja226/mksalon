@@ -214,8 +214,8 @@ async function main() {
   if (winCount === 0) {
     await prisma.bookingWindow.create({
       data: {
-        rollingMaxAdvanceDays: 60,
-        releaseScheduleNote: "Appointments open up to 60 days in advance.",
+        rollingMaxAdvanceDays: 2,
+        releaseScheduleNote: "Appointments open for today and the next 2 days (Ohio time).",
         active: true,
       },
     });

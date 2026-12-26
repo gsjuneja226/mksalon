@@ -26,7 +26,7 @@ export default async function AdminAvailabilityPage() {
         maxPerStaffPerDay: capacity?.maxPerStaffPerDay ?? 10,
       }}
       windowRule={{
-        rollingMaxAdvanceDays: windowRule?.rollingMaxAdvanceDays ?? 60,
+        rollingMaxAdvanceDays: windowRule?.rollingMaxAdvanceDays ?? 2,
         openFromDateStr: windowRule?.openFromDate
           ? windowRule.openFromDate.toISOString().slice(0, 10)
           : "",

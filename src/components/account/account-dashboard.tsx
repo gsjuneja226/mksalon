@@ -58,6 +58,8 @@ function getBookingStatusDisplay(status: string): {
       return { label: "Completed", variant: "default" };
     case "NO_SHOW":
       return { label: "No-show", variant: "danger" };
+    case "EXPIRED":
+      return { label: "Expired", variant: "default" };
     case "CANCELLED_BY_CUSTOMER":
     case "CANCELLED_BY_ADMIN":
       return { label: "Cancelled", variant: "default" };
@@ -132,13 +134,24 @@ function LiveStatusTracker({ status }: { status: string }) {
 export function AccountDashboard({
   initialData,
   clerkEnabled = false,
+  serverNowIso,
 }: {
   initialData: AccountData | null;
   clerkEnabled?: boolean;
+  serverNowIso?: string;
 }) {
   const router = useRouter();
   const [data, setData] = React.useState<AccountData | null>(initialData);
   const [refreshing, setRefreshing] = React.useState(false);
+  const [nowMs, setNowMs] = React.useState(() =>
+    serverNowIso ? new Date(serverNowIso).getTime() : 0
+  );
+
+  React.useEffect(() => {
+    setNowMs(Date.now());
+    const timer = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Profile editor
   const [editingProfile, setEditingProfile] = React.useState(false);
@@ -158,6 +171,7 @@ export function AccountDashboard({
       if (res.ok) {
         const json = (await res.json()) as AccountData;
         setData(json);
+        setNowMs(Date.now());
         if (!silent) {
           setProfileName(json.customer.name);
           setProfilePhone(json.customer.phone || "");
@@ -277,10 +291,14 @@ export function AccountDashboard({
     );
   }
 
-  const now = new Date();
-  const pending = data.bookings.filter((b) => b.status === "PENDING_APPROVAL");
+  const now = nowMs > 0 ? new Date(nowMs) : new Date(0);
+  const getEffectiveStatus = (b: BookingRow) =>
+    b.status === "PENDING_APPROVAL" && nowMs > 0 && new Date(b.startTime).getTime() < nowMs
+      ? "EXPIRED"
+      : b.status;
+  const pending = data.bookings.filter((b) => getEffectiveStatus(b) === "PENDING_APPROVAL");
   const upcomingBooked = data.bookings.filter(
-    (b) => b.status === "CONFIRMED" && new Date(b.endTime) >= now
+    (b) => b.status === "CONFIRMED" && nowMs > 0 && new Date(b.endTime) >= now
   );
   const past = data.bookings.filter(
     (b) =>
@@ -504,7 +522,8 @@ export function AccountDashboard({
         ) : (
           <div className="space-y-2.5">
             {past.map((b) => {
-              const st = getBookingStatusDisplay(b.status);
+              const effStatus = getEffectiveStatus(b);
+              const st = getBookingStatusDisplay(effStatus);
               return (
                 <Card
                   key={b.id}
@@ -525,7 +544,7 @@ export function AccountDashboard({
                     </div>
                     <Badge variant={st.variant}>{st.label}</Badge>
                   </div>
-                  <LiveStatusTracker status={b.status} />
+                  <LiveStatusTracker status={effStatus} />
                 </Card>
               );
             })}

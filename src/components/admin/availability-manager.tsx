@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { fromZonedTime } from "date-fns-tz";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -73,8 +74,8 @@ export function AvailabilityManager({
         action: "CREATE_BLOCK",
         scope,
         staffId: scope === "STAFF" ? staffId : null,
-        startAtIso: new Date(startAt).toISOString(),
-        endAtIso: new Date(endAt).toISOString(),
+        startAtIso: fromZonedTime(startAt, "America/New_York").toISOString(),
+        endAtIso: fromZonedTime(endAt, "America/New_York").toISOString(),
         recurrence,
         capacityOverride: capacityOverride ? Number(capacityOverride) : null,
         reason,

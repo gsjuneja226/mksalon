@@ -6,6 +6,13 @@ import { prisma } from "@/lib/db/prisma";
 import { isSameOriginRequest, requireAdminSession } from "@/lib/auth/admin-auth";
 import { recordAuditLog } from "@/lib/db/audit";
 import { generateBookingReference } from "@/lib/security/random";
+import {
+  ACTIVE_BOOKING_STATUSES,
+  OVERLAP_LOOKBACK_MS,
+  getBookingBufferMinutes,
+  getEffectiveEndTime,
+  intervalsOverlap,
+} from "@/lib/availability/overlap";
 
 const manualBookingSchema = z.object({
   customerEmail: z.string().trim().email(),
@@ -133,24 +140,77 @@ export async function POST(req: NextRequest) {
 
     const startTime = new Date(parsed.data.startTimeIso);
     const totalDurationMinutes = services.reduce((s, x) => s + x.durationMinutes, 0);
+    const maxBufferMinutes = services.reduce((max, x) => Math.max(max, x.bufferMinutes), 0);
     const totalPriceCents = services.reduce((s, x) => s + x.priceCents, 0);
     const endTime = new Date(startTime.getTime() + totalDurationMinutes * 60 * 1000);
+    const slotEffectiveEnd = getEffectiveEndTime(endTime, maxBufferMinutes);
 
-    let resolvedStaffId = parsed.data.staffId || null;
-    if (!resolvedStaffId) {
-      const primaryStaff = await prisma.staff.findFirst({
+    const [activeStaff, capacityRule] = await Promise.all([
+      prisma.staff.findMany({
         where: { active: true },
         orderBy: { sortOrder: "asc" },
-        select: { id: true },
-      });
-      resolvedStaffId = primaryStaff?.id || null;
-    }
+        select: { id: true, name: true },
+      }),
+      prisma.capacityRule.findFirst({
+        where: { active: true },
+        select: { maxConcurrentStore: true, maxConcurrentPerSlot: true },
+      }),
+    ]);
+    const maxConcurrent = Math.min(
+      capacityRule?.maxConcurrentStore ?? 4,
+      capacityRule?.maxConcurrentPerSlot ?? 4
+    );
+
+    const requestedStaffId = parsed.data.staffId || null;
 
     let booking = null;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        booking = await prisma.$transaction(async (tx) =>
-          tx.booking.create({
+        booking = await prisma.$transaction(async (tx) => {
+          const lookbackStart = new Date(startTime.getTime() - OVERLAP_LOOKBACK_MS);
+          const candidates = await tx.booking.findMany({
+            where: {
+              status: { in: ACTIVE_BOOKING_STATUSES },
+              startTime: { lt: slotEffectiveEnd },
+              endTime: { gt: lookbackStart },
+            },
+            select: {
+              staffId: true,
+              startTime: true,
+              endTime: true,
+              items: { select: { bufferMinutesSnapshot: true } },
+            },
+          });
+
+          const overlapping = candidates.filter((b) =>
+            intervalsOverlap(
+              b.startTime,
+              getEffectiveEndTime(b.endTime, getBookingBufferMinutes(b.items)),
+              startTime,
+              slotEffectiveEnd
+            )
+          );
+
+          if (overlapping.length >= maxConcurrent) {
+            throw new Error("OVERLAP_CAPACITY");
+          }
+
+          let resolvedStaffId = requestedStaffId;
+          if (resolvedStaffId) {
+            if (overlapping.some((b) => b.staffId === resolvedStaffId)) {
+              throw new Error("OVERLAP_STAFF");
+            }
+          } else {
+            const freeStaff = activeStaff.find(
+              (st) => !overlapping.some((b) => b.staffId === st.id)
+            );
+            if (!freeStaff && activeStaff.length > 0) {
+              throw new Error("OVERLAP_ALL_STAFF");
+            }
+            resolvedStaffId = freeStaff?.id || null;
+          }
+
+          return tx.booking.create({
             data: {
               reference: generateBookingReference(),
               customerId: customer.id,
@@ -177,8 +237,8 @@ export async function POST(req: NextRequest) {
               },
             },
             include: { customer: true, staff: true, items: true },
-          })
-        );
+          });
+        });
         break;
       } catch (txErr) {
         const isRefCollision =
@@ -214,6 +274,20 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: true, booking });
   } catch (err) {
+    if (err instanceof Error) {
+      if (err.message === "OVERLAP_CAPACITY") {
+        return NextResponse.json(
+          { error: "Salon is at full capacity for that overlapping time slot." },
+          { status: 409 }
+        );
+      }
+      if (err.message === "OVERLAP_STAFF" || err.message === "OVERLAP_ALL_STAFF") {
+        return NextResponse.json(
+          { error: "That time overlaps an existing appointment (including buffer time)." },
+          { status: 409 }
+        );
+      }
+    }
     console.error("Manual booking error:", err);
     return NextResponse.json(
       { error: "Unable to create booking right now. Please try again." },

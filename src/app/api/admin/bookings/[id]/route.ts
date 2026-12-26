@@ -8,6 +8,13 @@ import { isSameOriginRequest, requireAdminSession } from "@/lib/auth/admin-auth"
 import { recordAuditLog } from "@/lib/db/audit";
 import { SALON_CONFIG } from "@/lib/config/salon";
 import {
+  ACTIVE_BOOKING_STATUSES,
+  OVERLAP_LOOKBACK_MS,
+  getBookingBufferMinutes,
+  getEffectiveEndTime,
+  intervalsOverlap,
+} from "@/lib/availability/overlap";
+import {
   buildBookingEmailHtml,
   notifyNextWaitlistCustomer,
   sendLoggedEmail,
@@ -71,6 +78,12 @@ export async function PATCH(
     if (booking.status !== BookingStatus.PENDING_APPROVAL) {
       return NextResponse.json(
         { error: `Cannot ${action.toLowerCase()} a booking that is already ${booking.status.replace(/_/g, " ")}.` },
+        { status: 409 }
+      );
+    }
+    if (action === "APPROVE" && booking.startTime < new Date()) {
+      return NextResponse.json(
+        { error: "This appointment start date and time has already passed in Ohio time." },
         { status: 409 }
       );
     }
@@ -138,12 +151,58 @@ export async function PATCH(
   } else if (action === "PROPOSE_TIME" && proposedStartTimeIso) {
     const propStart = new Date(proposedStartTimeIso);
     const propEnd = new Date(propStart.getTime() + booking.totalDurationMinutes * 60 * 1000);
+    const propBuffer = getBookingBufferMinutes(booking.items);
+    const propEffectiveEnd = getEffectiveEndTime(propEnd, propBuffer);
+    const lookbackStart = new Date(propStart.getTime() - OVERLAP_LOOKBACK_MS);
+
+    const capacityRule = await prisma.capacityRule.findFirst({
+      where: { active: true },
+      select: { maxConcurrentStore: true, maxConcurrentPerSlot: true },
+    });
+    const maxConcurrent = Math.min(
+      capacityRule?.maxConcurrentStore ?? 4,
+      capacityRule?.maxConcurrentPerSlot ?? 4
+    );
+
+    const candidates = await prisma.booking.findMany({
+      where: {
+        id: { not: id },
+        status: { in: ACTIVE_BOOKING_STATUSES },
+        startTime: { lt: propEffectiveEnd },
+        endTime: { gt: lookbackStart },
+      },
+      select: {
+        staffId: true,
+        startTime: true,
+        endTime: true,
+        items: { select: { bufferMinutesSnapshot: true } },
+      },
+    });
+    const overlapping = candidates.filter((b) =>
+      intervalsOverlap(
+        b.startTime,
+        getEffectiveEndTime(b.endTime, getBookingBufferMinutes(b.items)),
+        propStart,
+        propEffectiveEnd
+      )
+    );
+    if (
+      overlapping.length >= maxConcurrent ||
+      (booking.staffId && overlapping.some((b) => b.staffId === booking.staffId))
+    ) {
+      return NextResponse.json(
+        { error: "That proposed time overlaps an existing appointment (including buffer time)." },
+        { status: 409 }
+      );
+    }
+
     updated = await prisma.booking.update({
       where: { id },
       data: {
         status: BookingStatus.RESCHEDULE_PROPOSED,
         proposedStartTime: propStart,
         proposedEndTime: propEnd,
+        pendingExpiresAt: propStart,
       },
       include: { customer: true, staff: true, items: true },
     });
@@ -191,13 +250,60 @@ export async function PATCH(
   } else if (action === "RESCHEDULE" && newStartTimeIso) {
     const newStart = new Date(newStartTimeIso);
     const newEnd = new Date(newStart.getTime() + booking.totalDurationMinutes * 60 * 1000);
+    const targetStaffId = newStaffId || booking.staffId;
+    const bufferMinutes = getBookingBufferMinutes(booking.items);
+    const newEffectiveEnd = getEffectiveEndTime(newEnd, bufferMinutes);
+    const lookbackStart = new Date(newStart.getTime() - OVERLAP_LOOKBACK_MS);
+
+    const capacityRule = await prisma.capacityRule.findFirst({
+      where: { active: true },
+      select: { maxConcurrentStore: true, maxConcurrentPerSlot: true },
+    });
+    const maxConcurrent = Math.min(
+      capacityRule?.maxConcurrentStore ?? 4,
+      capacityRule?.maxConcurrentPerSlot ?? 4
+    );
+
+    const candidates = await prisma.booking.findMany({
+      where: {
+        id: { not: id },
+        status: { in: ACTIVE_BOOKING_STATUSES },
+        startTime: { lt: newEffectiveEnd },
+        endTime: { gt: lookbackStart },
+      },
+      select: {
+        staffId: true,
+        startTime: true,
+        endTime: true,
+        items: { select: { bufferMinutesSnapshot: true } },
+      },
+    });
+    const overlapping = candidates.filter((b) =>
+      intervalsOverlap(
+        b.startTime,
+        getEffectiveEndTime(b.endTime, getBookingBufferMinutes(b.items)),
+        newStart,
+        newEffectiveEnd
+      )
+    );
+    if (
+      overlapping.length >= maxConcurrent ||
+      (targetStaffId && overlapping.some((b) => b.staffId === targetStaffId))
+    ) {
+      return NextResponse.json(
+        { error: "That rescheduled time overlaps an existing appointment (including buffer time)." },
+        { status: 409 }
+      );
+    }
+
     updated = await prisma.booking.update({
       where: { id },
       data: {
         startTime: newStart,
         endTime: newEnd,
-        staffId: newStaffId || booking.staffId,
+        staffId: targetStaffId,
         status: BookingStatus.CONFIRMED,
+        pendingExpiresAt: null,
       },
       include: { customer: true, staff: true, items: true },
     });

@@ -55,6 +55,7 @@ export default async function AccountPage() {
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8 lg:py-16">
       <AccountDashboard
         initialData={initialData}
+        serverNowIso={new Date().toISOString()}
         clerkEnabled={Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY)}
       />
     </div>

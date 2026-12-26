@@ -246,7 +246,10 @@ export function computeDayAvailability(input: AvailabilityInput): DayAvailabilit
     return {
       dateStr,
       available: false,
-      disabledReason: "Not open for booking yet",
+      disabledReason:
+        input.bookingWindow.rollingMaxAdvanceDays <= 2
+          ? `Bookings are open for the next ${input.bookingWindow.rollingMaxAdvanceDays} days only`
+          : "Not open for booking yet",
       slots: [],
     };
   }
@@ -370,10 +373,6 @@ export function computeDayAvailability(input: AvailabilityInput): DayAvailabilit
 
   const totalDurationMinutes = services.reduce((sum, s) => sum + s.durationMinutes, 0);
   const maxBufferMinutes = services.reduce((max, s) => Math.max(max, s.bufferMinutes), 0);
-  const minServiceConcurrency = services.reduce(
-    (min, s) => Math.min(min, s.maxConcurrent),
-    Number.MAX_SAFE_INTEGER
-  );
 
   const minNoticeMs = policy.minNoticeHours * 60 * 60 * 1000;
   const earliestAllowed = new Date(now.getTime() + minNoticeMs);
@@ -451,7 +450,7 @@ export function computeDayAvailability(input: AvailabilityInput): DayAvailabilit
       const sameServiceCount = overlappingStoreBookings.filter((b) =>
         b.serviceIds.includes(srv.id)
       ).length;
-      if (sameServiceCount >= Math.min(srv.maxConcurrent, minServiceConcurrency)) {
+      if (sameServiceCount >= srv.maxConcurrent) {
         serviceCapExceeded = true;
         break;
       }

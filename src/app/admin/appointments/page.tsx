@@ -20,8 +20,10 @@ export default async function AdminAppointmentsPage() {
     }),
   ]);
 
+  const now = new Date();
   return (
     <AppointmentsManager
+      serverNowIso={now.toISOString()}
       initialBookings={bookings.map((b) => ({
         id: b.id,
         reference: b.reference,
