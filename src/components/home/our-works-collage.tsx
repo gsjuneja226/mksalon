@@ -13,13 +13,13 @@ const QUADRANTS = [
   {
     title: "Lashes",
     subtitle: "Classic, volume & lifts",
-    imageUrl: "/images/salon/lashes-1.jpg",
+    imageUrl: "/images/salon/lash-extensions-classic.jpg",
     href: "/services#lashes",
   },
   {
     title: "Facials",
     subtitle: "Restorative skin care",
-    imageUrl: "/images/salon/facial-1.jpg",
+    imageUrl: "/images/salon/hydrafacial-treatment.jpg",
     href: "/services#facials",
   },
   {

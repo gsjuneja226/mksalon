@@ -33,15 +33,15 @@ const SERVICE_IMAGES: Record<string, string> = {
   "henna-eyebrow": "/images/salon/brows-2.jpg",
   "upper-lip-threading": "/images/salon/brows-1.jpg",
   "full-face-threading": "/images/salon/brows-3.jpg",
-  "cluster-eyelash-extensions": "/images/salon/lashes-1.jpg",
-  "lash-lift-tint": "/images/salon/lashes-2.jpg",
-  "eyelash-tint": "/images/salon/lashes-2.jpg",
-  "lash-refill": "/images/salon/lashes-1.jpg",
-  "basic-facial": "/images/salon/facial-1.jpg",
+  "cluster-eyelash-extensions": "/images/salon/lash-extensions-classic.jpg",
+  "lash-lift-tint": "/images/salon/lash-lift-before-after.jpg",
+  "eyelash-tint": "/images/salon/lash-lift-before-after.jpg",
+  "lash-refill": "/images/salon/lash-extensions-classic.jpg",
+  "basic-facial": "/images/salon/facial-treatment-room.jpg",
   "acne-facial": "/images/salon/facial-1.jpg",
-  "hydra-facial": "/images/salon/facial-2.jpg",
-  "anti-ageing-facial": "/images/salon/facial-2.jpg",
-  "micro-needling-facial": "/images/salon/facial-2.jpg",
+  "hydra-facial": "/images/salon/hydrafacial-treatment.jpg",
+  "anti-ageing-facial": "/images/salon/hydrafacial-treatment.jpg",
+  "micro-needling-facial": "/images/salon/bb-glow-facial.jpg",
   "microblading-eyebrows": "/images/salon/pmu-1.jpg",
   "lip-blush": "/images/salon/pmu-1.jpg",
   "permanent-eyeliner": "/images/salon/pmu-1.jpg",
@@ -63,11 +63,11 @@ function getServiceImage(srv: DemoService): string {
   if (srv.categorySlug === "massages") {
     return "/images/salon/headspa-1.jpg";
   }
-  if (srv.categorySlug === "lashes") return "/images/salon/lashes-1.jpg";
+  if (srv.categorySlug === "lashes") return "/images/salon/lash-extensions-classic.jpg";
   if (srv.categorySlug === "facials" || srv.categorySlug === "addons") {
-    return "/images/salon/facial-1.jpg";
+    return "/images/salon/hydrafacial-treatment.jpg";
   }
-  return "/images/salon/studio-1.jpg";
+  return "/images/salon/facial-treatment-room.jpg";
 }
 
 export function HomeServicesGrid({ services }: { services: DemoService[] }) {
