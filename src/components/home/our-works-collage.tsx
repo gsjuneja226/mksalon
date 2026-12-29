@@ -1,6 +1,5 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Plus } from "lucide-react";
 import { Sparkle } from "@/components/brand/sparkle";
 
 const QUADRANTS = [
@@ -51,11 +50,7 @@ export function OurWorksCollage() {
                 sizes="50vw"
                 className="object-cover transition-transform duration-500 group-hover:scale-105"
               />
-              <div className="absolute inset-0 bg-black/40 transition-colors group-hover:bg-black/30" />
               <div className="relative z-10 flex flex-col items-center">
-                <span className="mb-1.5 flex h-7 w-7 items-center justify-center rounded-full border border-white/60 bg-black/20 sm:mb-2.5 sm:h-9 sm:w-9">
-                  <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
-                </span>
                 <h3 className="font-display text-lg font-medium drop-shadow sm:text-3xl">
                   {q.title}
                 </h3>
