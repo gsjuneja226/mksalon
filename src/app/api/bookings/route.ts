@@ -345,6 +345,7 @@ export async function POST(req: NextRequest) {
 
     const salonAlertEmail = process.env.SALON_NOTIFICATION_EMAIL;
     if (salonAlertEmail) {
+      const adminUrl = `${baseUrl}/admin`;
       await sendLoggedEmail({
         to: salonAlertEmail,
         template: "salon_new_booking_alert",
@@ -352,11 +353,13 @@ export async function POST(req: NextRequest) {
         relatedBookingId: created.booking.id,
         html: buildBookingEmailHtml({
           heading: "New online booking",
-          intro: `Booked by ${customer.name} (${customer.email}).`,
+          intro: `Booked by ${customer.name} (${customer.email}${customer.phone ? ` · ${customer.phone}` : ""}). Open the admin panel below to approve or decline.`,
           reference: created.booking.reference,
           servicesLabel,
           dateTimeLabel,
           staffLabel: created.booking.staff?.name || "Available specialist",
+          manageUrl: adminUrl,
+          ctaLabel: "Review & Approve in Admin",
         }),
       });
     }

@@ -56,6 +56,7 @@ export function buildBookingEmailHtml(params: {
   dateTimeLabel: string;
   staffLabel: string;
   manageUrl?: string;
+  ctaLabel?: string;
 }): string {
   return `
     <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 540px; margin: 0 auto; padding: 32px 24px; color: #121616; background: #ffffff;">
@@ -70,7 +71,7 @@ export function buildBookingEmailHtml(params: {
       </div>
       ${
         params.manageUrl
-          ? `<p style="margin: 0 0 20px;"><a href="${params.manageUrl}" style="display: inline-block; background: #2C4A4A; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 999px; font-size: 14px; font-weight: 500;">Manage or reschedule</a></p>`
+          ? `<p style="margin: 0 0 20px;"><a href="${params.manageUrl}" style="display: inline-block; background: #2C4A4A; color: #ffffff; text-decoration: none; padding: 12px 24px; border-radius: 999px; font-size: 14px; font-weight: 500;">${params.ctaLabel || "Manage or reschedule"}</a></p>`
           : ""
       }
       <p style="font-size: 12px; color: #525d5d; margin: 0;">${SALON_CONFIG.address.full} · ${SALON_CONFIG.phone.display}</p>
